@@ -11,6 +11,7 @@ const { runAutopilot, GOOD_FIT } = await import('../server/autopilot.ts');
 const { runSearch } = await import('../server/jobs/search.ts');
 const { fetchText } = await import('../server/net.ts');
 const { findPeople } = await import('../server/outreach.ts');
+const { usage } = await import('../server/usage.ts');
 const { buildKit, kitFor } = await import('../server/resume/kit.ts');
 const { checkedDraft, layOutWithClaude, toMarkdown } = await import('../server/resume/layout.ts');
 const { resumeLines } = await import('../server/resume/parse.ts');
@@ -94,6 +95,16 @@ test('it gives up after a few failures and leaves the other roles for next time'
   const tried = get(`SELECT COUNT(*) AS n FROM kits JOIN jobs ON jobs.id = job_id WHERE company LIKE 'Broken%'`).n;
   assert.ok(tried >= 4 && tried <= 5, `${tried} tried`);
   run(`DELETE FROM jobs WHERE company LIKE 'Broken%'`);
+});
+
+test('what Claude cost is added up by purpose and by day', () => {
+  const { purposes, days } = usage();
+  assert.equal(days.length, 7);
+  assert.equal(days[6].date, new Date().toLocaleDateString('en-CA'));
+  assert.ok(purposes.every((p, i) => i === 0 || purposes[i - 1].cost >= p.cost), 'most expensive first');
+  assert.equal(purposes.filter((p) => p.label === 'Tailored résumés').length, 1, 'writing and reviewing are one line');
+  const total = (list: { cost: number }[]) => list.reduce((sum, x) => sum + x.cost, 0);
+  assert.ok(total(purposes) > 1 && Math.abs(total(purposes) - total(days)) < 1e-9);
 });
 
 test('it stops at the daily spending limit', async () => {

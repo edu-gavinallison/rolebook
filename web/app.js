@@ -317,6 +317,7 @@ function tile(j) {
 /** The page a role is listed on. */
 const home = (j) => (j?.stage === 'new' ? 'new' : 'board');
 
+let openTab = { role: null, tab: null };
 async function roleScreen(id) {
   const { job: j, kit, contacts } = await call(`jobs/${id}`);
   const save = (body, message) => act(() => call(`jobs/${id}`, 'PATCH', body), message);
@@ -325,8 +326,12 @@ async function roleScreen(id) {
   const posted = j.posted_at && `Posted ${shortDate(j.posted_at)}`;
   const live = { live: ['good', 'Posting is open'], closed: ['bad', 'Posting is closed'], unverified: ['warn', "Couldn't check the posting"] }[j.live_status];
 
+  const tailor = () => {
+    openTab = { role: id, tab: 'resume' };
+    return act(() => call(`jobs/${id}/kit`, 'POST'), 'Working on your résumé. This takes a minute or two.').then(poll);
+  };
   const resumeCard = h('section', { class: 'card' },
-    h('div', { class: 'card-head' }, h('h2', {}, 'Tailored résumé'), h('button', { class: k ? '' : 'primary', disabled: building, onclick: () => act(() => call(`jobs/${id}/kit`, 'POST'), 'Working on your résumé. This takes a minute or two.').then(poll) }, building ? 'Working…' : k ? 'Make it again' : 'Tailor my résumé')),
+    h('div', { class: 'card-head' }, h('h2', {}, 'Tailored résumé'), h('button', { class: k ? '' : 'primary', disabled: building, onclick: tailor }, building ? 'Working…' : k ? 'Make it again' : 'Tailor my résumé')),
     kit?.status === 'failed' && h('p', { class: 'warn' }, kit.error),
     !k && kit?.status !== 'failed' && h('p', { class: 'quiet' }, 'Rolebook rewords lines you already have to bring out what this job asks for. Every line stays, in your order. A second pass checks each change against your original.'),
     k && [
@@ -376,6 +381,22 @@ async function roleScreen(id) {
   const postingBox = h('textarea', { id: 'posting', value: j.posting_text ?? '', oninput: () => (postingBox.dataset.changed = '1') });
   const editPosting = h('details', { open: !j.posting_text }, h('summary', {}, j.posting_text ? 'Edit the text' : 'Paste the posting'), h('label', { htmlFor: 'posting' }, 'Posting text'), postingBox, h('div', { class: 'row field' }, h('button', { onclick: () => { delete postingBox.dataset.changed; save({ posting_text: postingBox.value }, 'Posting saved.'); } }, 'Save posting')));
 
+  const peopleCard = card('People', contacts.length ? h('ul', { class: 'list' }, contacts.map((c) => person(c, false))) : h('p', { class: 'quiet' }, j.people_looked_at ? "Rolebook looked, but couldn't confirm anyone from public search results. Try the links below." : 'Find up to three people tied to this role, with a LinkedIn message and an email drafted for each. You send them yourself.'),
+    h('div', { class: 'row field' }, h('button', { disabled: working(`people-${id}`), onclick: () => act(() => call(`jobs/${id}/people`, 'POST'), 'Looking for people. This takes a few minutes.').then(poll) }, contacts.length ? 'Look for more' : 'Find people')),
+    h('p', { class: 'quiet small field' }, 'Or look on LinkedIn yourself: ', linkedIn(`${j.company} ${j.title}`, 'same job'), ', ', linkedIn(`${j.company} recruiter`, 'recruiters'), state.school && [', ', linkedIn(`${j.company} ${state.school}`, 'alumni')], '.'));
+  const postingCard = card('Posting', j.posting_text ? h('div', { class: 'posting' }, j.posting_text) : h('p', { class: 'quiet' }, "Rolebook doesn't have this posting's text. Open the posting, copy it, and paste it here."), editPosting);
+
+  // One at a time, so nothing hides at the bottom. All three stay on the page, so text you've typed is safe when you switch.
+  const panels = { resume: ['Résumé', resumeCard], people: [contacts.length ? `People (${contacts.length})` : 'People', peopleCard], posting: ['Posting', postingCard] };
+  const nothingMade = !kit && !building;
+  if (openTab.role !== id) openTab = { role: id, tab: nothingMade ? 'posting' : 'resume' };
+  const tabs = h('div', { class: 'tabs', role: 'group', 'aria-label': 'About this job' }, Object.entries(panels).map(([key, [label]]) => h('button', { id: `show-${key}`, onclick: () => { openTab.tab = key; showTab(); } }, label)));
+  const showTab = () => Object.entries(panels).forEach(([key, [, panel]], i) => {
+    panel.hidden = key !== openTab.tab;
+    tabs.children[i].setAttribute('aria-pressed', String(key === openTab.tab));
+  });
+  showTab();
+
   leaving = async () => {
     if (!(await saveTyped())) return confirm("Your next step and notes couldn't be saved. Leave anyway?");
     if (!postingBox.dataset.changed) return true;
@@ -391,16 +412,12 @@ async function roleScreen(id) {
     h('a', { class: 'back', href: `#/${home(j)}` }, j.stage === 'new' ? '← New jobs' : '← Board'),
     h('div', { class: 'head' },
       h('div', {}, h('h1', { tabIndex: -1 }, j.title), h('p', {}, [j.company, meta(j)].filter(Boolean).join(' · ')), h('div', { class: 'facts small' }, posted && h('span', {}, posted), live && h('span', { class: live[0], title: j.live_note ?? '' }, live[1]), j.live_checked_at && h('span', {}, `Checked ${ago(j.live_checked_at)}`))),
-      h('div', { class: 'row' }, j.url && h('button', { onclick: () => act(() => call(`jobs/${id}/check`, 'POST'), (r) => `${r.reason}.`) }, 'Check it\'s open'), j.url && h('a', { class: 'button primary', href: j.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open the posting'))),
+      h('div', { class: 'row' }, j.url && h('button', { onclick: () => act(() => call(`jobs/${id}/check`, 'POST'), (r) => `${r.reason}.`) }, 'Check it\'s open'), j.url && h('a', { class: `button${nothingMade ? '' : ' primary'}`, href: j.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open the posting'), nothingMade && h('button', { class: 'primary', onclick: tailor }, 'Tailor my résumé'))),
     h('div', { class: 'split' },
       h('div', { class: 'stack' },
         j.fit && card(j.score == null ? 'Why it fits' : `Why it fits: ${j.score} out of 100`, h('p', {}, j.fit)),
-        resumeCard,
-        card('People', contacts.length ? h('ul', { class: 'list' }, contacts.map((c) => person(c, false))) : h('p', { class: 'quiet' }, j.people_looked_at ? "Rolebook looked, but couldn't confirm anyone from public search results. Try the links below." : 'Find up to three people tied to this role, with a LinkedIn message and an email drafted for each. You send them yourself.'),
-          h('div', { class: 'row field' }, h('button', { disabled: working(`people-${id}`), onclick: () => act(() => call(`jobs/${id}/people`, 'POST'), 'Looking for people. This takes a few minutes.').then(poll) }, contacts.length ? 'Look for more' : 'Find people')),
-          h('p', { class: 'quiet small field' }, 'Or look on LinkedIn yourself: ', linkedIn(`${j.company} ${j.title}`, 'same job'), ', ', linkedIn(`${j.company} recruiter`, 'recruiters'), state.school && [', ', linkedIn(`${j.company} ${state.school}`, 'alumni')], '.')),
-        card('Posting', j.posting_text ? h('div', { class: 'posting', tabIndex: 0, role: 'region', 'aria-label': 'Posting text' }, j.posting_text) : h('p', { class: 'quiet' }, "Rolebook doesn't have this posting's text. Open the posting, copy it, and paste it here."), editPosting)),
-      h('div', { class: 'stack' },
+        h('div', {}, tabs, resumeCard, peopleCard, postingCard)),
+      h('div', { class: 'stack side-cards' },
         k?.beforeYouApply.length > 0 && card('Before you apply', h('p', { class: 'quiet' }, 'Only you can confirm these.'), h('ul', { class: 'checks' }, k.beforeYouApply.map((b) => h('li', {}, h('span', {}, b))))),
         card(null, h('label', { htmlFor: 'stage' }, 'Stage'), stage, h('p', { class: 'quiet small field' }, 'Rolebook never applies for you. Move this to Applied once you have.'), next),
         h('div', {}, h('button', { class: 'plain', onclick: () => confirm(`Delete "${j.title}" and its résumé from Rolebook?`) && (leaving = null, clearTimeout(typing), act(() => call(`jobs/${id}`, 'DELETE').then(() => (location.hash = `#/${home(j)}`)), 'Deleted.')) }, 'Delete this role')))),
@@ -493,6 +510,8 @@ async function draw(moved = false) {
   const y = scrollY;
   const focused = document.activeElement?.id;
   $('main').replaceChildren(...view.flat().filter(Boolean));
+  // The cards beside a long list stay in view, if there's room for all of them.
+  for (const side of document.querySelectorAll('.side-cards')) side.classList.toggle('stays', side.offsetHeight < innerHeight - 40);
   const title = $('main').querySelector('h1');
   document.title = `${title?.textContent ?? 'Rolebook'} | Rolebook`;
   if (moved) {

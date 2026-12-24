@@ -5,6 +5,7 @@ import path from 'node:path';
 import { aboutFromAnswers, QUESTIONS } from './about.ts';
 import { aiProblem } from './ai/claude.ts';
 import { spentToday } from './autopilot.ts';
+import { usage } from './usage.ts';
 import { hostAllowed, originAllowed, signedIn, signIn } from './auth.ts';
 import { config, ROOT } from './config.ts';
 import { all, get } from './db.ts';
@@ -171,6 +172,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     }
 
     case 'GET setup': return sendJson(res, {
+      usage: usage(),
       files: Object.fromEntries((['resume', 'settings', 'about'] as const).map((f) => [f, { status: fileStatus(f), text: fileStatus(f) === 'example' ? '' : readProfileFile(f) ?? '' }])),
       form: settingsForm(config.demo), questions: QUESTIONS, sample: config.demo ? DEMO_RESUME_TEXT : null,
     });

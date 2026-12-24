@@ -75,6 +75,12 @@ export function fillSampleBoard() {
       `${name} (demo)`, `${name.toLowerCase()} demo`, `https://example.com/careers/${id}`, `${id}-demo`, stamp(quiet), stamp(0, 6), `${total} open, ${matching} match${matching === 1 ? '' : 'es'}`, total, matching);
   }
 
+  // Made-up costs for the card on the Setup screen.
+  const costs: [kind: string, cost: number][] = [['rank', 0.09], ['resume', 0.16], ['review', 0.09], ['outreach', 0.52]];
+  for (const [ago, share] of [[6, 1.1], [5, 0.8], [3, 1.2], [2, 0.9], [1, 1], [0, 0.6]])
+    for (const [kind, cost] of costs) run('INSERT INTO runs(kind, model, cost_usd, created_at) VALUES(?, ?, ?, ?)', kind, 'demo', cost * share, stamp(ago, 7));
+  run('INSERT INTO runs(kind, model, cost_usd, created_at) VALUES(?, ?, ?, ?)', 'search', 'demo', 0.2, stamp(4, 7));
+
   const events: [string, string, number, number][] = [
     ['outreach', 'Lumenly (demo): found 2 people and drafted messages', 1, 9],
     ['search', 'Searched 2 angles: 17 postings found, 6 skipped (repeats, lists, too old, or seen before), 4 already closed, 2 not a fit, 5 added to your board', 0, 5],

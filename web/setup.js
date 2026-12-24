@@ -220,9 +220,47 @@ export async function setupScreen(ui) {
     ];
   }
 
+  // ───────── what Claude costs ─────────
+
+  const money = (n) => (n > 0 && n < 0.01 ? 'under $0.01' : `$${n.toFixed(2)}`);
+  /** A bar filled to a share of its width. The number is always written beside it. */
+  const bar = (share, kind = '') => {
+    const fill = h('i', {});
+    fill.style.width = `${Math.min(100, Math.max(0, share * 100))}%`;
+    return h('div', { class: `bar ${kind}`, 'aria-hidden': 'true' }, fill);
+  };
+
+  function claudeCard() {
+    const { purposes, days } = data.usage;
+    const { autopilot, companyCheck, spentToday } = state.schedule;
+    const limit = autopilot.maxCostPerDayUsd;
+    const byItself = companyCheck.enabled && autopilot.enabled;
+    const reached = spentToday >= limit;
+    const most = Math.max(...days.map((d) => d.cost));
+    const total = purposes.reduce((sum, p) => sum + p.cost, 0);
+    const column = (d, i) => {
+      const fill = h('i', {});
+      fill.style.height = `${(d.cost / most) * 100}%`;
+      const name = i === 6 ? 'Today' : new Date(`${d.date}T12:00`).toLocaleDateString(undefined, { weekday: 'short' });
+      return h('li', {}, h('span', { class: 'value' }, d.cost ? `$${d.cost.toFixed(2)}` : ''), h('div', { class: 'column-box', 'aria-hidden': 'true' }, fill), h('span', { class: 'quiet' }, name));
+    };
+    return card('Claude use',
+      state.demo ? h('p', { class: 'quiet small' }, 'Made-up numbers. The demo never contacts Claude.')
+        : h('p', { class: state.aiProblem ? 'warn small' : 'quiet small' }, state.aiProblem ? `${state.aiProblem} You can finish these three steps without it.` : state.claudeAuth === 'api-key' ? 'Connected with the API key in your .env file.' : 'Connected with your Claude Code account.'),
+      h('div', { class: 'field' },
+        h('p', {}, h('b', { class: 'big' }, `$${spentToday.toFixed(2)}`), h('span', { class: 'quiet' }, byItself ? ` of $${limit.toFixed(2)} today` : ' today')),
+        byItself && bar(limit ? spentToday / limit : 1, reached ? 'full' : ''),
+        h('p', { class: 'quiet small' }, !byItself ? 'Automatic use is off, apart from the weekly web search if you have that on.' : reached ? 'Limit reached. Automatic work starts again tomorrow. Buttons you press still work.' : `$${(limit - spentToday).toFixed(2)} left for automatic work. Buttons you press still work past the limit.`)),
+      days.filter((d) => d.cost).length > 1 && h('div', { class: 'usage-part' }, h('h3', {}, 'Last 7 days'), h('ol', { class: 'days' }, days.map(column))),
+      h('div', { class: 'usage-part' }, h('div', { class: 'card-head' }, h('h3', {}, 'Last 30 days'), h('b', {}, money(total))),
+        purposes.length ? h('ul', { class: 'purposes' }, purposes.map((p) => h('li', {}, h('p', {}, h('span', {}, p.label), h('span', {}, money(p.cost))), bar(purposes[0].cost ? p.cost / purposes[0].cost : 0))))
+          : h('p', { class: 'quiet small' }, 'Nothing yet. What each step costs will show up here.')),
+      h('p', { class: 'quiet small' }, state.claudeAuth === 'api-key' || state.demo ? "Rolebook's own count. Your Anthropic bill has the exact amount." : 'Shown at API prices. Your plan may cover it.'),
+      tab !== 'settings' && h('div', { class: 'row field' }, button('Change the daily limit', () => { tab = 'settings'; redraw(); })));
+  }
+
   // ───────── the page ─────────
 
-  const { spent, schedule } = state;
   const body = tab === 'resume' ? (!resume ? addResume() : resume.step === 'read' ? readResume() : checkResume()) : tab === 'settings' ? settingsForm() : aboutYou();
   return [
     head('Setup', state.demo ? 'Try anything here. The demo forgets your changes when it restarts.' : 'Three short steps. Everything is saved in your profile folder on this computer.'),
@@ -232,11 +270,7 @@ export async function setupScreen(ui) {
         body),
       h('div', { class: 'stack' },
         card(state.problems.length ? 'Still to do' : 'You\'re set up', state.problems.length ? h('ul', { class: 'checks' }, state.problems.map((p) => h('li', {}, h('span', {}, p)))) : h('p', { class: 'quiet' }, 'Press "Find and prepare jobs" on Today to start. After that, Rolebook does it each morning.')),
-        card('Claude', state.demo ? h('p', {}, 'The demo uses canned answers and never contacts Claude.') : [
-          h('p', { class: state.aiProblem ? 'warn' : '' }, state.aiProblem ?? (state.claudeAuth === 'api-key' ? 'Using the API key in your .env file.' : 'Using the account you signed in to Claude Code with.')),
-          state.aiProblem && h('p', { class: 'quiet field' }, 'You can finish these three steps without it.'),
-          h('p', { class: 'quiet field' }, spent.calls ? `${count(spent.calls, 'call')} in the last 30 days, about $${spent.cost.toFixed(2)} at API prices.` : 'No calls in the last 30 days.'),
-          schedule.companyCheck.enabled && schedule.autopilot.enabled && h('p', { class: 'quiet field' }, `Used by itself each day to rank and prepare roles, until the day's total reaches $${schedule.autopilot.maxCostPerDayUsd.toFixed(2)}. Change this in Settings.`)]),
+        claudeCard(),
         card('Your data', h('p', { class: 'quiet' }, 'Everything is stored on this computer, in the data and profile folders.'), h('div', { class: 'row field' }, h('a', { class: 'button', href: '/api/export' }, 'Download my board'))))),
   ];
 }

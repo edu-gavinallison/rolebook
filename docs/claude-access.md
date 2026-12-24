@@ -33,8 +33,8 @@ your Rolebook.
 ## What it costs
 
 Rolebook uses Claude by itself: after each daily check, and once a week for the web search. Turn either off with
-`autopilot.enabled` and `search.weekly.enabled`. The Setup screen shows your calls over the last 30 days and what they'd cost
-at API prices, and Today shows the day's total.
+`autopilot.enabled` and `search.weekly.enabled`. The Setup screen shows what today has cost against your limit, the last
+7 days, and what each kind of work cost over the last 30 days, at API prices.
 
 What our own small tests cost with the default models, in December 2026:
 

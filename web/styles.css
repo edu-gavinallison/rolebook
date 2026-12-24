@@ -61,6 +61,7 @@ main { min-width: 0; padding: 32px 32px 96px; }
 .card > h2:first-child, .card-head { margin-bottom: 14px; }
 .card-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 .stack { display: grid; gap: 20px; align-content: start; }
+[hidden] { display: none !important; }
 .split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
 .notice { margin-bottom: 20px; border-color: rgb(245 195 107 / .45); }
 .list > li { padding: 12px 0; border-top: 1px solid var(--line); }
@@ -109,7 +110,7 @@ main { min-width: 0; padding: 32px 32px 96px; }
 .diff .after { border-color: var(--resume); }
 .checks li { display: grid; grid-template-columns: 8px 1fr; gap: 12px; padding: 6px 0; }
 .checks li::before { content: ""; width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; background: var(--review); }
-.posting { max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--soft); }
+.posting { max-width: 75ch; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--soft); }
 .note { margin: 10px 0; padding: 12px 14px; border-radius: 10px; background: rgb(4 10 28 / .5); white-space: pre-wrap; overflow-wrap: anywhere; }
 details > summary { min-height: 44px; padding: 10px 0; color: var(--link); cursor: pointer; }
 
@@ -144,6 +145,21 @@ label + .small { margin-bottom: 6px; }
 .tick input { width: 22px; height: 22px; min-height: 0; margin: 1px 0 0; accent-color: var(--action); }
 ::placeholder { color: #8e9abc; opacity: 1; }
 
+/* Claude use: one blue for amounts, with the number written beside every bar */
+.big { font-size: 34px; line-height: 1.2; font-weight: 600; }
+.bar { height: 8px; margin: 8px 0; border-radius: 4px; background: rgb(94 160 255 / .16); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 4px; background: var(--action-hi); }
+.bar.full i { background: var(--warn); }
+.usage-part { margin: 18px 0; padding-top: 18px; border-top: 1px solid var(--line); }
+.purposes { display: grid; gap: 10px; }
+.purposes p { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.purposes span:last-child, .days { font-variant-numeric: tabular-nums; }
+.purposes .bar { margin: 4px 0 0; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; font-size: 12px; text-align: center; }
+.days li { display: grid; grid-template-rows: 18px 70px 18px; }
+.days .column-box { display: flex; align-items: end; justify-content: center; border-bottom: 1px solid var(--edge); }
+.days i { width: 20px; border-radius: 4px 4px 0 0; background: var(--action-hi); }
+
 /* Messages */
 .work, .toast { position: fixed; right: 20px; bottom: 20px; z-index: 10; display: grid; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
 .work div, .toast p { padding: 12px 16px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel-2); box-shadow: 0 12px 32px rgb(0 0 0 / .45); }
@@ -162,6 +178,7 @@ dialog .row { justify-content: flex-end; margin-top: 20px; }
 .signin .quiet { margin: 6px 0 0; font-size: 14px; }
 .signin button { width: 100%; margin-top: 16px; }
 
+@media (min-width: 1081px) { .stays { position: sticky; top: 20px; } }
 @media (max-width: 1080px) { .split { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .frame { display: block; }

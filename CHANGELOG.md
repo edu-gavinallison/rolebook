@@ -16,5 +16,6 @@ First public version.
 - Résumé tailoring by rewording, with checks in code and a second AI review
 - "Before you apply" list, optional cover letter, Word file and print page
 - A page for new jobs, a board that starts once a résumé is ready, people and company lists, and a Setup screen
+- A card that shows what Claude has cost by day and by kind of work
 - Typical costs in the README, and a starting size of two search helpers
 - Demo that needs no account and stays offline
