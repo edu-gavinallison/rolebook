@@ -85,6 +85,8 @@ export async function buildKit(jobId: number, progress: (step: string) => void =
   try {
     const kit = await prepare(profile, job, progress);
     run(`UPDATE kits SET status = 'ready', kit = ?, error = NULL, updated_at = datetime('now') WHERE job_id = ?`, JSON.stringify(kit), jobId);
+    // Ready to send, so it leaves the new jobs for your board. A role you've already moved stays where you put it.
+    run(`UPDATE jobs SET stage = 'to_apply', updated_at = datetime('now') WHERE id = ? AND stage = 'new'`, jobId);
     log('resume', `${job.company}: résumé ready, ${kit.changes.length} line${kit.changes.length === 1 ? '' : 's'} tailored${kit.putBack.length ? `, ${kit.putBack.length} put back` : ''}`);
   } catch (e) {
     run(`UPDATE kits SET status = 'failed', error = ?, updated_at = datetime('now') WHERE job_id = ?`, (e as Error).message.slice(0, 500), jobId);

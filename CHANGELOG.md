@@ -15,6 +15,6 @@ First public version.
 - Weekly web search with parallel helpers, and a live check for each posting
 - Résumé tailoring by rewording, with checks in code and a second AI review
 - "Before you apply" list, optional cover letter, Word file and print page
-- Board, people and company lists, and a Setup screen
+- A page for new jobs, a board that starts once a résumé is ready, people and company lists, and a Setup screen
 - Typical costs in the README, and a starting size of two search helpers
 - Demo that needs no account and stays offline

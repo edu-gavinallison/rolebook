@@ -21,6 +21,7 @@ function h(tag, props = {}, ...children) {
 
 const ICONS = {
   today: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6',
+  jobs: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16',
   board: 'M4 5h4.5v14H4zM10 5h4.5v9H10zM16 5h4v6h-4z',
   people: 'M9 11.5a3 3 0 100-6 3 3 0 000 6zM3.5 19c.4-3.4 2.6-5 5.5-5s5.1 1.6 5.5 5M16.5 10.5a2.4 2.4 0 100-4.8M17 13.5c2 .2 3.3 1.6 3.5 4',
   companies: 'M5 20V5h9v15M14 10h5v10M3 20h18M8 9h3M8 13h3',
@@ -44,6 +45,8 @@ function icon(name) {
 // ───────── words and dates ─────────
 
 const STAGES = { new: 'New', to_apply: 'To apply', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer' };
+/** The board starts once a job has a résumé. New ones have their own page. */
+const BOARD = Object.fromEntries(Object.entries(STAGES).filter(([key]) => key !== 'new'));
 const DONE = { rejected: 'Not selected', passed: 'Passed on', closed: 'Posting closed' };
 const CONTACT = { to_contact: 'To contact', contacted: 'Contacted', replied: 'Replied', not_now: 'Not now' };
 const PARTS = { search: 'Search', resume: 'Résumé', review: 'Review', outreach: 'Outreach', app: 'Board' };
@@ -146,6 +149,7 @@ const card = (title, ...body) => h('section', { class: 'card' }, title && h('h2'
 const roleLink = (j) => h('a', { href: `#/role/${j.id}` }, j.title);
 /** How well a role fits, from 0 to 100. A dash means it hasn't been ranked. */
 const fitScore = (j) => h('span', { class: 'rank', role: 'img', 'aria-label': j.score == null ? 'Not ranked yet' : `Fit: ${j.score} out of 100`, title: j.score == null ? 'Not ranked yet' : `Fit: ${j.score} out of 100` }, String(j.score ?? '–'));
+const about = (j) => h('div', {}, roleLink(j), h('p', { class: 'quiet' }, [j.company, meta(j)].filter(Boolean).join(' · ')), j.fit && h('p', { class: 'fit' }, j.fit));
 const meta = (j) => [j.location, j.salary].filter(Boolean).join(' · ');
 const searchButton = () => h('button', { disabled: working('search'), onclick: () => act(() => call('search', 'POST'), 'Searching the web. It takes a few minutes.').then(poll) }, 'Search the web');
 const everythingButton = () => h('button', { class: 'primary', disabled: working('company-check') || working('autopilot'), onclick: () => act(() => call('everything', 'POST'), 'Finding new jobs, then preparing the best ones. You can leave this page.').then(poll) }, 'Find and prepare jobs');
@@ -203,9 +207,10 @@ function routine() {
 function todayScreen() {
   const { jobs, contacts, events } = state;
   const active = jobs.filter((j) => j.stage in STAGES);
-  const fresh = jobs.filter((j) => j.stage === 'new').slice(0, 5);
+  const isNew = jobs.filter((j) => j.stage === 'new');
+  const fresh = isNew.slice(0, 5);
   const due = active.filter((j) => j.next_step && j.next_date && dayDiff(j.next_date) <= 3).sort((a, b) => a.next_date.localeCompare(b.next_date));
-  const ready = active.filter((j) => j.kit_status === 'ready' && ['new', 'to_apply'].includes(j.stage) && !due.includes(j));
+  const ready = active.filter((j) => j.kit_status === 'ready' && ['new', 'to_apply'].includes(j.stage) && j.live_status !== 'closed' && !due.includes(j));
   const people = contacts.filter((c) => c.status === 'to_contact');
   const todo = [
     ...due.map((j) => h('li', { class: 'todo' }, h('div', {}, h('a', { href: `#/role/${j.id}` }, j.next_step), h('p', { class: 'quiet small' }, `${j.title}, ${j.company}`)), h('span', { class: dayDiff(j.next_date) <= 0 ? 'warn' : 'quiet' }, nearDay(j.next_date)))),
@@ -218,11 +223,11 @@ function todayScreen() {
   return [
     head(`${hello}${state.name ? `, ${state.name.split(' ')[0]}` : ''}`, routine(), searchButton(), everythingButton()),
     setupNotice(),
-    h('ul', { class: 'card stages', 'aria-label': 'Roles by stage' }, Object.entries(STAGES).map(([key, label]) => h('li', {}, h('a', { href: `#/board/${key}` }, h('b', {}, String(jobs.filter((j) => j.stage === key).length)), label)))),
+    h('ul', { class: 'card stages', 'aria-label': 'Roles by stage' }, Object.entries(STAGES).map(([key, label]) => h('li', {}, h('a', { href: key === 'new' ? '#/new' : `#/board/${key}` }, h('b', {}, String(jobs.filter((j) => j.stage === key).length)), label)))),
     h('div', { class: 'split' },
       h('div', { class: 'stack' },
         card('Best new matches', fresh.length
-          ? h('ul', { class: 'list' }, fresh.map((j) => h('li', { class: 'role' }, fitScore(j), h('div', {}, roleLink(j), h('p', { class: 'quiet' }, [j.company, meta(j)].filter(Boolean).join(' · ')), j.fit && h('p', { class: 'fit' }, j.fit)), j.kit_status === 'ready' ? h('span', { class: 'good small' }, 'Résumé ready') : h('span'))))
+          ? [h('ul', { class: 'list' }, fresh.map((j) => h('li', { class: 'role' }, fitScore(j), about(j)))), isNew.length > fresh.length && h('p', { class: 'field' }, h('a', { href: '#/new' }, `See all ${isNew.length} new jobs`))]
           : h('div', { class: 'empty' }, h('p', {}, 'No new roles yet. Press "Find and prepare jobs", or add one you\'ve found.'), h('div', { class: 'row' }, h('button', { onclick: addRole }, 'Add a role'))))),
       h('div', { class: 'stack' },
         card('Waiting on you', todo.length ? h('ul', { class: 'list' }, todo) : h('p', { class: 'quiet' }, 'Nothing right now.')),
@@ -231,22 +236,63 @@ function todayScreen() {
 }
 const eventRow = (e) => h('li', { class: `p-${e.part}` }, icon(e.part), h('div', {}, h('span', { class: e.level === 'warn' ? 'warn' : 'words' }, e.message), h('p', { class: 'quiet small' }, `${PARTS[e.part]}, ${ago(e.created_at)}`)));
 
+// ───────── New jobs ─────────
+
+/** Roles shown in a list or column before "Show all". */
+const MOST_SHOWN = 30;
+const showAll = new Set();
+const showAllButton = (key, total) => total > MOST_SHOWN && !showAll.has(key) && h('button', { class: 'field', onclick: () => { showAll.add(key); draw(); } }, `Show all ${total}`);
+
+/** From this score up, Rolebook prepares roles by itself. The same number as GOOD_FIT in server/autopilot.ts. */
+const GOOD_FIT = 65;
+const GROUPS = [
+  ['good', 'Good fits', 'Rolebook prepares the best of these each day.', (j) => j.score >= GOOD_FIT],
+  ['maybe', 'Worth a look', 'Part of the job fits. Rolebook leaves these to you.', (j) => j.score != null && j.score < GOOD_FIT],
+  ['unranked', 'Not ranked yet', 'Rolebook ranks up to 100 each time it runs, newest first. Ones that don\'t fit are taken off this list.', (j) => j.score == null],
+];
+let jobFilter = '';
+function newScreen() {
+  const jobs = state.jobs.filter((j) => j.stage === 'new');
+  const tailor = (j) => act(() => call(`jobs/${j.id}/kit`, 'POST'), 'Working on your résumé. The job moves to your board when it\'s ready.').then(poll);
+  const row = (j) => {
+    const building = working(`kit-${j.id}`);
+    return h('li', { class: 'role' }, fitScore(j),
+      h('div', {}, about(j), j.kit_status === 'failed' && !building && h('p', { class: 'warn small' }, "The résumé couldn't be made. Open the job to see why.")),
+      h('div', { class: 'row' },
+        h('button', { disabled: building, 'aria-label': `Tailor my résumé for ${j.title} at ${j.company}`, onclick: () => tailor(j) }, building ? 'Working…' : 'Tailor my résumé'),
+        h('button', { class: 'plain', disabled: building, 'aria-label': `Pass on ${j.title} at ${j.company}`, onclick: () => act(() => call(`jobs/${j.id}`, 'PATCH', { stage: 'passed' }), `Passed on ${j.company}. It's under Finished roles on the board.`) }, 'Pass')));
+  };
+  const lists = h('div', { class: 'stack' });
+  const fill = () => {
+    const words = jobFilter.toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = jobs.filter((j) => words.every((w) => `${j.title} ${j.company} ${j.location ?? ''}`.toLowerCase().includes(w)));
+    const cards = GROUPS.map(([key, title, note, belongs]) => [key, title, note, hits.filter(belongs)]).filter(([, , , list]) => list.length)
+      .map(([key, title, note, list]) => card(`${title} (${list.length})`, h('p', { class: 'quiet small group-note' }, note), h('ul', { class: 'list' }, list.slice(0, showAll.has(key) ? undefined : MOST_SHOWN).map(row)), showAllButton(key, list.length)));
+    lists.replaceChildren(...(cards.length ? cards : [card(null, h('p', { class: 'quiet' }, 'No new jobs match that.'))]));
+  };
+  fill();
+  return [
+    head('New jobs', 'Jobs move to your board once their résumé is ready.', h('button', { onclick: addRole }, 'Add a role'), everythingButton()),
+    setupNotice(),
+    jobs.length
+      ? [h('div', { class: 'find' }, h('label', { htmlFor: 'job-filter' }, 'Find by title, company or place'), h('input', { id: 'job-filter', type: 'search', value: jobFilter, oninput: (e) => { jobFilter = e.target.value; fill(); } })), lists]
+      : h('section', { class: 'card empty' }, h('p', {}, 'No new jobs right now. Press "Find and prepare jobs", or add one you\'ve found.')),
+  ];
+}
+
 // ───────── Board ─────────
 
-let phoneStage = 'new';
-/** Tiles shown in a column before "Show all". */
-const COLUMN = 30;
-const showAll = new Set();
+let phoneStage = 'to_apply';
 function boardScreen(wanted) {
-  const all = { ...STAGES, ...DONE };
-  if (wanted in STAGES) phoneStage = wanted;
+  const all = { ...BOARD, ...DONE };
+  if (wanted in BOARD) phoneStage = wanted;
   const showDone = wanted === 'done';
-  const stages = showDone ? DONE : STAGES;
+  const stages = showDone ? DONE : BOARD;
   if (!(phoneStage in stages)) phoneStage = Object.keys(stages)[0];
   const columns = Object.entries(stages).map(([key, label]) => {
     const jobs = state.jobs.filter((j) => j.stage === key);
-    return h('section', { class: `column${key === phoneStage ? ' shown' : ''}`, 'data-stage': key }, h('h2', {}, label, h('span', {}, String(jobs.length))), jobs.length ? h('ul', {}, jobs.slice(0, showAll.has(key) ? undefined : COLUMN).map(tile)) : h('p', { class: 'empty small' }, 'None'),
-      jobs.length > COLUMN && !showAll.has(key) && h('button', { onclick: () => { showAll.add(key); draw(); } }, `Show all ${jobs.length}`));
+    return h('section', { class: `column${key === phoneStage ? ' shown' : ''}`, 'data-stage': key }, h('h2', {}, label, h('span', {}, String(jobs.length))), jobs.length ? h('ul', {}, jobs.slice(0, showAll.has(key) ? undefined : MOST_SHOWN).map(tile)) : h('p', { class: 'empty small' }, key === 'to_apply' ? 'Jobs move here once their résumé is ready.' : 'None'),
+      showAllButton(key, jobs.length));
   });
   const picker = h('select', { 'aria-label': 'Stage to show', onchange: (e) => {
     phoneStage = e.target.value;
@@ -259,13 +305,17 @@ function boardScreen(wanted) {
   ];
 }
 function tile(j) {
-  const foot = j.next_step && j.next_date ? h('p', { class: `foot ${dayDiff(j.next_date) <= 0 ? 'warn' : 'quiet'}` }, `${j.next_step} · ${nearDay(j.next_date)}`)
+  const foot = j.stage === 'to_apply' && j.live_status === 'closed' ? h('p', { class: 'foot bad' }, 'Posting closed')
+    : j.next_step && j.next_date ? h('p', { class: `foot ${dayDiff(j.next_date) <= 0 ? 'warn' : 'quiet'}` }, `${j.next_step} · ${nearDay(j.next_date)}`)
     : j.stage === 'applied' && j.applied_on ? h('p', { class: 'foot quiet' }, `Applied ${shortDate(j.applied_on)}`)
     : j.kit_status === 'ready' && ['new', 'to_apply'].includes(j.stage) ? h('p', { class: 'foot good' }, 'Résumé ready') : null;
   return h('li', { class: 'tile' }, roleLink(j), h('p', { class: 'quiet' }, j.company, j.score != null && ['new', 'to_apply'].includes(j.stage) && ` · Fit ${j.score}`), j.location && h('p', { class: 'quiet' }, j.location), foot);
 }
 
 // ───────── one role ─────────
+
+/** The page a role is listed on. */
+const home = (j) => (j?.stage === 'new' ? 'new' : 'board');
 
 async function roleScreen(id) {
   const { job: j, kit, contacts } = await call(`jobs/${id}`);
@@ -338,7 +388,7 @@ async function roleScreen(id) {
   };
 
   return [
-    h('a', { class: 'back', href: '#/board' }, '← Board'),
+    h('a', { class: 'back', href: `#/${home(j)}` }, j.stage === 'new' ? '← New jobs' : '← Board'),
     h('div', { class: 'head' },
       h('div', {}, h('h1', { tabIndex: -1 }, j.title), h('p', {}, [j.company, meta(j)].filter(Boolean).join(' · ')), h('div', { class: 'facts small' }, posted && h('span', {}, posted), live && h('span', { class: live[0], title: j.live_note ?? '' }, live[1]), j.live_checked_at && h('span', {}, `Checked ${ago(j.live_checked_at)}`))),
       h('div', { class: 'row' }, j.url && h('button', { onclick: () => act(() => call(`jobs/${id}/check`, 'POST'), (r) => `${r.reason}.`) }, 'Check it\'s open'), j.url && h('a', { class: 'button primary', href: j.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open the posting'))),
@@ -353,7 +403,7 @@ async function roleScreen(id) {
       h('div', { class: 'stack' },
         k?.beforeYouApply.length > 0 && card('Before you apply', h('p', { class: 'quiet' }, 'Only you can confirm these.'), h('ul', { class: 'checks' }, k.beforeYouApply.map((b) => h('li', {}, h('span', {}, b))))),
         card(null, h('label', { htmlFor: 'stage' }, 'Stage'), stage, h('p', { class: 'quiet small field' }, 'Rolebook never applies for you. Move this to Applied once you have.'), next),
-        h('div', {}, h('button', { class: 'plain', onclick: () => confirm(`Delete "${j.title}" and its résumé from Rolebook?`) && (leaving = null, clearTimeout(typing), act(() => call(`jobs/${id}`, 'DELETE').then(() => (location.hash = '#/board')), 'Deleted.')) }, 'Delete this role')))),
+        h('div', {}, h('button', { class: 'plain', onclick: () => confirm(`Delete "${j.title}" and its résumé from Rolebook?`) && (leaving = null, clearTimeout(typing), act(() => call(`jobs/${id}`, 'DELETE').then(() => (location.hash = `#/${home(j)}`)), 'Deleted.')) }, 'Delete this role')))),
   ];
 }
 
@@ -419,7 +469,7 @@ async function companiesScreen() {
 
 // ───────── moving around ─────────
 
-const NAV = [['', 'today', 'Today'], ['board', 'board', 'Board'], ['people', 'people', 'People'], ['companies', 'companies', 'Companies'], ['setup', 'setup', 'Setup']];
+const NAV = [['', 'today', 'Today'], ['new', 'jobs', 'New jobs'], ['board', 'board', 'Board'], ['people', 'people', 'People'], ['companies', 'companies', 'Companies'], ['setup', 'setup', 'Setup']];
 const route = () => location.hash.replace(/^#\/?/, '').split('/');
 
 /** What the current screen does before another replaces it, such as saving. A false answer means stay. */
@@ -432,13 +482,13 @@ async function draw(moved = false) {
   const [page, arg] = route();
   let view;
   try {
-    view = page === 'board' ? boardScreen(arg) : page === 'role' ? await roleScreen(arg) : page === 'people' ? peopleScreen() : page === 'companies' ? await companiesScreen() : page === 'setup' ? await setupScreen({ h, call, card, head, toast, refresh, count, state, redraw: () => draw(), beforeLeaving: (check) => (leaving = check) }) : todayScreen();
+    view = page === 'new' ? newScreen() : page === 'board' ? boardScreen(arg) : page === 'role' ? await roleScreen(arg) : page === 'people' ? peopleScreen() : page === 'companies' ? await companiesScreen() : page === 'setup' ? await setupScreen({ h, call, card, head, toast, refresh, count, state, redraw: () => draw(), beforeLeaving: (check) => (leaving = check) }) : todayScreen();
   } catch (e) {
     view = [head('That page isn\'t here', e.message), h('a', { class: 'button', href: '#/board' }, 'Go to the board')];
   }
   if (mine !== drawing) return; // A newer page won while this one was loading.
   const waiting = state.contacts.filter((c) => c.status === 'to_contact').length;
-  $('nav').replaceChildren(h('ul', {}, NAV.map(([path, name, label]) => h('li', {}, h('a', { href: `#/${path}`, 'aria-current': page === path || (page === 'role' && path === 'board') ? 'page' : null }, icon(name), label, name === 'people' && waiting > 0 && h('span', { class: 'count', 'aria-label': `${waiting} to contact` }, String(waiting)))))));
+  $('nav').replaceChildren(h('ul', {}, NAV.map(([path, name, label]) => h('li', {}, h('a', { href: `#/${path}`, 'aria-current': page === path || (page === 'role' && path === home(state.jobs.find((j) => j.id === Number(arg)))) ? 'page' : null }, icon(name), label, name === 'people' && waiting > 0 && h('span', { class: 'count', 'aria-label': `${waiting} to contact` }, String(waiting)))))));
   $('demo-note').hidden = !state.demo;
   const y = scrollY;
   const focused = document.activeElement?.id;

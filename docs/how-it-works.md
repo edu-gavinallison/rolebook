@@ -7,10 +7,10 @@ Rolebook is one Node.js program: a small web server, a set of background steps a
 1. Code reads the job list of every employer that's due. It keeps titles and places you asked for.
 2. For each new match, code reads the posting and drops it if it insists on more experience than you allow. It remembers
    what it dropped, so nothing is read twice.
-3. An AI step scores what's left, 25 at a time and up to 100 a run, newest first. Roles under 40 leave the board.
+3. An AI step scores what's left, 25 at a time and up to 100 a run, newest first. Roles under 40 are dropped. The rest wait on the New jobs page.
 4. The best few are prepared: a résumé, then people and messages. If a posting turns out to be closed or unreadable, the next
    best takes its place.
-5. It stops at your daily limit. Roles on your board that an employer has taken down move to Closed.
+5. It stops at your daily limit. When an employer takes a posting down, a new job moves to Closed, and one on your board is marked "Posting closed".
 
 ## The weekly web search
 

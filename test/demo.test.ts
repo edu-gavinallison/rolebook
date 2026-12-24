@@ -38,6 +38,7 @@ test('the review sends an overstated line back, and the fixed one is used', asyn
   await buildKit(2);
   const { status, kit } = kitFor(2)!;
   assert.equal(status, 'ready');
+  assert.equal(get('SELECT stage FROM jobs WHERE id = 2').stage, 'to_apply');
   const line = resumeLines(kit!.resume).find((l) => l.id === 'experience.1.2')!.text;
   assert.equal(line, DEMO_REWRITES.good['experience.1.2']);
   assert.ok(!JSON.stringify(kit).includes('Led the team'));
@@ -58,6 +59,16 @@ test('a line that keeps failing goes back to your own words', async () => {
   assert.match(resumeLines(kit.resume).find((l) => l.id === 'experience.1.2')!.text, /^Helped the team move/);
 });
 
+test('a new résumé moves only a new job, and a failed one moves nothing', async () => {
+  run(`UPDATE jobs SET stage = 'interviewing' WHERE id = 3`);
+  await buildKit(3);
+  assert.equal(get('SELECT stage FROM jobs WHERE id = 3').stage, 'interviewing');
+  const { lastInsertRowid } = run(`INSERT INTO jobs(company, title, posting_text) VALUES('Short (demo)', 'Coordinator', 'Too short')`);
+  await assert.rejects(buildKit(Number(lastInsertRowid)), /couldn't read/);
+  assert.equal(get('SELECT stage FROM jobs WHERE id = ?', lastInsertRowid).stage, 'new');
+  run('DELETE FROM jobs WHERE id = ?', lastInsertRowid);
+});
+
 test('outreach drafts notes for up to three people and marks none as contacted', async () => {
   await findPeople(4);
   const people = all('SELECT * FROM contacts WHERE job_id = 4');
@@ -73,7 +84,7 @@ test('left alone, Rolebook prepares the best roles with a résumé and messages,
   const made = all('SELECT jobs.* FROM jobs JOIN kits ON kits.job_id = jobs.id').filter((j) => !before.includes(j.id));
   assert.equal(made.length, 3);
   assert.equal(new Set(made.map((j) => j.company)).size, 3, 'one role for each company');
-  assert.ok(made.every((j) => j.score >= GOOD_FIT && j.stage === 'new' && !j.applied_on));
+  assert.ok(made.every((j) => j.score >= GOOD_FIT && j.stage === 'to_apply' && !j.applied_on), 'ready ones move to the board, and no further');
   for (const j of made) assert.ok(get('SELECT 1 FROM contacts WHERE job_id = ? AND note IS NOT NULL AND email_subject IS NOT NULL AND email_draft IS NOT NULL', j.id), j.company);
 });
 

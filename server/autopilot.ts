@@ -1,4 +1,4 @@
-// What Rolebook does by itself once new roles are on the board: rank them, then for the best few make the résumé, find
+// What Rolebook does by itself once it has found new roles: rank them, then for the best few make the résumé, find
 // people, and draft a message to each. It stops there. You read it, you apply, and you press Send.
 import { aiProblem } from './ai/claude.ts';
 import { all, get, log } from './db.ts';

@@ -16,7 +16,7 @@ const stamp = (daysAgo: number, hour = 12) => {
 
 type Seed = [company: string, title: string, place: string, stage: string, daysAgo: number, extra?: Record<string, string | number>];
 const JOBS: Seed[] = [
-  ['Harborline Software', 'Customer Success Associate', 'Denver, CO', 'new', 0, { score: 96, salary: '$62,000–$70,000', fit: 'Finding out why customers get stuck and writing the fix down is the core of this job, as it was at your help desk. They train new graduates.' }],
+  ['Harborline Software', 'Customer Success Associate', 'Denver, CO', 'to_apply', 0, { score: 96, salary: '$62,000–$70,000', fit: 'Finding out why customers get stuck and writing the fix down is the core of this job, as it was at your help desk. They train new graduates.' }],
   ['Brightpath Health Tech', 'Implementation Specialist', 'Remote (US)', 'new', 0, { score: 91, salary: '$64,000', fit: 'You would set up clinics on new software and teach the staff, close to your guides and volunteer training. About 20% travel.' }],
   ['Cobalt Ridge', 'Product Analyst, New Graduate', 'Austin, TX', 'new', 1, { score: 87, salary: '$68,000–$74,000', fit: 'They run a training year for new graduates and want basic SQL, which your course project shows. They mention Salesforce, which you have not used yet.' }],
   ['Parcelwise', 'Operations Analyst', 'Austin, TX', 'new', 1, { score: 83, fit: 'They make delivery software, and you built a delivery tracker. Good match for your Excel and SQL. The posting gives no pay.' }],
@@ -31,6 +31,9 @@ const JOBS: Seed[] = [
   ['Granite Peak Analytics', 'Product Analyst', 'Denver, CO', 'interviewing', 24, { applied_on: date(-20), next_step: 'Send thank-you note', next_date: date(0) }],
   ['Elmstead Pay', 'Onboarding Specialist', 'Denver, CO', 'rejected', 28, { applied_on: date(-26) }],
   ['Foxglove Travel', 'Customer Success Associate', 'Remote (US)', 'closed', 20],
+  ['Saltmarsh Maps', 'Customer Success Associate', 'Remote (US)', 'new', 2, { score: 74, salary: '$58,000', fit: 'Mostly answering customers and keeping their help pages current. Good match for your guides, though the hours follow East Coast time.' }],
+  ['Pinegate Security', 'Technical Support Specialist', 'Austin, TX', 'new', 3, { score: 61, fit: 'The support work fits your help desk job. They prefer some networking experience, which your résumé does not show.' }],
+  ['Junewell', 'Operations Analyst', 'Denver, CO', 'new', 4, { score: 52, salary: '$55,000', fit: 'The Excel work fits. Half the job is phone sales, and you said you want to work with existing customers.' }],
 ];
 
 export function fillSampleBoard() {

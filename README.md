@@ -28,7 +28,8 @@ While Rolebook is running, this happens every morning:
    - **What only you can confirm,** such as a start date, a transcript or references.
    - **People.** It looks for up to three people at that employer: someone who does the job, a recruiter, or someone from
      your school. It drafts a LinkedIn message and an email to each.
-4. **Leaves the rest to you.** Everything waits on one board, from New to Offer, with your next step and date.
+4. **Leaves the rest to you.** New jobs wait on a page of their own. Once one has a résumé, it moves to your board, which runs from To apply to Offer, with
+   your next step and date.
 
 You choose how many roles it prepares and how much it may spend in a day. You can also start any step yourself.
 
@@ -87,7 +88,7 @@ Rolebook up**, and stop preparing roles for the day at a limit you choose. It st
 
 | Step | About |
 |---|---|
-| Sorting your résumé, once. There's a free way too | $0.02 |
+| Sorting your résumé, once. There's a free way too | $0.04 |
 | Ranking 25 new roles | $0.09 |
 | One role prepared: résumé, review, people and messages | $0.27 |
 | The weekly web search | $0.20 |

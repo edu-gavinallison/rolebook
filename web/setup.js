@@ -101,7 +101,7 @@ export async function setupScreen(ui) {
       labelled('original', 'What Rolebook read', box, 'Fix anything that came out wrong. The next step sorts this text into sections.'),
       lost > 0 && h('p', { class: 'warn field' }, `${count(lost, 'letter')} couldn't be read and ${lost === 1 ? 'shows' : 'show'} as \ufffd. Type the right ${lost === 1 ? 'one' : 'ones'} in.`),
       h('div', { class: 'choices field' },
-        h('div', {}, step('Sort it with Claude', sort('claude'), { class: noClaude ? '' : 'primary', disabled: Boolean(noClaude) }), quiet(state.demo ? 'The demo answers by itself and sends nothing.' : noClaude ? `Not connected yet. ${noClaude}` : 'Best result. Sends this text to Claude, contact details included. Costs about $0.02.')),
+        h('div', {}, step('Sort it with Claude', sort('claude'), { class: noClaude ? '' : 'primary', disabled: Boolean(noClaude) }), quiet(state.demo ? 'The demo answers by itself and sends nothing.' : noClaude ? `Not connected yet. ${noClaude}` : 'Best result. Sends this text to Claude, contact details included. Costs about $0.04.')),
         h('div', {}, step('Sort it without AI', sort('rules'), { class: noClaude ? 'primary' : '' }), quiet('Free, and nothing leaves this computer. Expect to fix a few lines.'))),
       error,
       h('div', { class: 'row field' }, button('Start over', () => { resume = null; redraw(); }, { class: 'plain' })),

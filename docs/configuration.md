@@ -109,7 +109,7 @@ Only roles that score 65 or more are prepared, one for each employer at a time. 
 The easy way is to drop a PDF, a Word `.docx` or a text file on the Setup screen, or paste the text:
 
 1. Rolebook reads the file on your computer and shows you the text. The file itself isn't kept.
-2. You choose who sorts it into the layout below. Claude gives the best result, for about $0.02, and is sent the text with your
+2. You choose who sorts it into the layout below. Claude gives the best result, for about $0.04, and is sent the text with your
    contact details. Simple rules do it for free, without sending anything, and need more fixing.
 3. Code compares the result with your original. It lists anything that isn't there word for word, and anything left out.
 4. You check it, change what you like and save.

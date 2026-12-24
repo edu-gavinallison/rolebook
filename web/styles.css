@@ -40,7 +40,7 @@ textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
 textarea.code { min-height: 420px; font: 14px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 label { display: block; margin-bottom: 4px; font-weight: 500; }
 .field { margin-top: 16px; }
-.shown { margin: 8px 0 16px; }
+p.shown { margin: 8px 0 16px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
 /* Layout */
@@ -87,7 +87,7 @@ main { min-width: 0; padding: 32px 32px 96px; }
 .activity span.words { color: var(--text); }
 
 /* Board */
-.board { display: grid; grid-template-columns: repeat(5, minmax(190px, 1fr)); gap: 14px; align-items: start; overflow-x: auto; padding-bottom: 8px; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(190px, 1fr)); gap: 14px; align-items: start; overflow-x: auto; padding-bottom: 8px; }
 .column { padding: 12px; border-radius: var(--radius); background: rgb(12 23 55 / .6); }
 .column h2 { display: flex; justify-content: space-between; margin: 2px 4px 12px; font-size: 16px; }
 .column h2 span { color: var(--soft); font-weight: 500; }
@@ -98,6 +98,8 @@ main { min-width: 0; padding: 32px 32px 96px; }
 .tile p { font-size: 14px; }
 .tile .foot { margin-top: 8px; }
 .stage-tabs { display: none; }
+.find { max-width: 420px; margin-bottom: 20px; }
+.group-note { margin-bottom: 14px; }
 
 /* Role */
 .back { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0 4px; text-decoration: none; }
@@ -166,8 +168,8 @@ dialog .row { justify-content: flex-end; margin-top: 20px; }
   .side { position: static; height: auto; padding: 16px 16px 0; }
   .demo-note { margin-top: 14px; padding: 8px 12px; }
   nav { position: fixed; inset: auto 0 0; z-index: 9; border-top: 1px solid var(--line); background: #071029; padding-bottom: env(safe-area-inset-bottom); }
-  nav ul { grid-template-columns: repeat(5, 1fr); gap: 0; margin: 0; }
-  nav a { position: relative; flex-direction: column; justify-content: center; gap: 2px; min-height: 60px; padding: 0; border-radius: 0; font-size: 13px; }
+  nav ul { grid-template-columns: repeat(6, 1fr); gap: 0; margin: 0; }
+  nav a { position: relative; flex-direction: column; justify-content: center; gap: 2px; min-height: 60px; padding: 0; border-radius: 0; font-size: 12px; }
   nav a[aria-current] { background: none; color: var(--focus); }
   .count { position: absolute; top: 5px; left: calc(50% + 6px); min-width: 18px; margin: 0; padding: 0 5px; font-size: 12px; }
   main { padding: 20px 16px 120px; }
@@ -177,7 +179,7 @@ dialog .row { justify-content: flex-end; margin-top: 20px; }
   .stages a { padding: 12px 4px; font-size: 13px; text-align: center; }
   .stages b { font-size: 23px; }
   .role { grid-template-columns: 34px minmax(0, 1fr); }
-  .role > :nth-child(3) { grid-column: 2; }
+  .role > :nth-child(3) { grid-column: 2; margin-top: 8px; }
   .stage-tabs { display: block; margin-bottom: 14px; }
   .board { grid-template-columns: minmax(0, 1fr); overflow: visible; }
   .board .column:not(.shown) { display: none; }
