@@ -76,7 +76,7 @@ What you save goes into `profile/`, as plain text files you can also edit by han
 committed by accident.
 
 The Setup screen shows anything that's still missing, including details left over from the example person. When it's
-clear, press **Find and prepare jobs** to start the first run, or wait for the next morning. A full check takes about 15 minutes,
+clear, press **Find and prepare jobs** to start the first run, or wait for the next morning. A full check takes about 13 minutes,
 because it reads job lists slowly on purpose. New roles appear as it finds them. Rolebook works only while it's
 running and your computer is awake.
 
