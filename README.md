@@ -1,7 +1,8 @@
 <p align="center"><img src="web/icon.svg" alt="" width="88"></p>
 <h1 align="center">Rolebook</h1>
-<p align="center">Finds jobs that fit you, prepares each application, and drafts messages to people who work there.<br>
-It does this by itself, every day. <strong>You read it, you apply, and you press Send.</strong></p>
+<p align="center">For new graduates breaking into tech, whether or not you code.<br>
+It finds jobs that fit you, prepares each application, and drafts messages to people who work there, by itself, every day.<br>
+<strong>You read it, you apply, and you press Send.</strong></p>
 <p align="center"><a href="https://rolebook.gavinallison.com"><strong>Watch the video</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/configuration.md">Configuration</a> · <a href="docs/privacy.md">Privacy</a></p>
 
 ![The Today screen: new roles ranked by fit, and what is waiting on you](docs/images/today.png)
@@ -9,8 +10,9 @@ It does this by itself, every day. <strong>You read it, you apply, and you press
 Rolebook is a small web app that runs on your own computer. Your résumé, job list and notes stay in two folders there.
 The AI steps run through your own copy of [Claude Code](https://code.claude.com/docs), with your own Claude access.
 
-It's made for people starting out: recent graduates and anyone in the first years of a career. If you have more experience,
-[one setting](docs/configuration.md#which-jobs-you-see) changes that.
+It's made for recent graduates who want to work at a tech company, as an engineer or in the many jobs there that need no code:
+customer success, implementation, support, operations, product and marketing. The list of employers it comes with leans
+toward tech. You can point it at another field, or [more senior jobs](docs/configuration.md#which-jobs-you-see), in the settings.
 
 ## What it does
 

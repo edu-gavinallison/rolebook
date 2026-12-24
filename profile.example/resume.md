@@ -14,7 +14,7 @@ Alex Rivera is made up. Replace every line below with your own.
 
 # Alex Rivera
 
-Columbus, OH | alex.rivera@example.com | example.com/alex
+Denver, CO | alex.rivera@example.com | example.com/alex
 
 ## Summary
 
@@ -22,17 +22,17 @@ Organizer who turns messy requests into clear steps, and checks that the fix wor
 
 ## Education
 
-### Lakeview State University (made up) | B.A. in Economics | Columbus, OH | May 2026
+### Lakeview State University (made up) | B.A. in Psychology | Denver, CO | May 2026
 
 ## Experience
 
-### University Help Desk | Support Assistant | Columbus, OH | Aug 2025 – Present
+### University Help Desk | Support Assistant | Denver, CO | Aug 2025 – Present
 
 - Answered about 40 support requests a week and wrote up the 12 most common fixes as short guides
 - Helped the team move its ticket reports from paper forms to a shared spreadsheet with weekly charts
 - Interviewed 9 staff members about slow requests and mapped the steps that caused the delays
 
-### Riverside Food Bank | Operations Volunteer | Columbus, OH | Jan 2024 – May 2025
+### Riverside Food Bank | Operations Volunteer | Denver, CO | Jan 2024 – May 2025
 
 - Built an Excel sheet that tracks deliveries from 14 partner stores and flags the late ones
 - Trained 6 new volunteers on the sign-in and sorting process

@@ -3,10 +3,10 @@ export const demoPosting = (company: string, title: string, place: string) => `$
 ${company}, ${place}
 
 About the job
-You will work with teams across the company to find out why everyday tasks take too long, write down how the work is really done, and help put a better way in place. This is an entry-level role, with training in your first three months.
+Our software is only useful when people know how to use it. You will find out where customers and our own teams get stuck, write down what is really happening, and help put a better way in place. This is an entry-level role with no coding, and training in your first three months.
 
 What you'll do
-• Talk to the people who do the work, and map each step
+• Talk to the people who use the product, and map each step where they get stuck
 • Keep reports in Excel and pull data with SQL
 • Write short guides that people can follow without help
 • Check that a change worked, and say so when it didn't

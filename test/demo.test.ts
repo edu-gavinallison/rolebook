@@ -25,7 +25,7 @@ test('every company, link and person in the demo is marked as made up', () => {
 
 test('a search adds ranked roles, and running it again adds none', async () => {
   assert.equal((await runSearch()).added, DEMO_SEARCH_ROWS.length);
-  assert.ok(get(`SELECT score, fit FROM jobs WHERE company = 'Maple County (demo)' AND score > 0`).fit);
+  assert.ok(get(`SELECT score, fit FROM jobs WHERE company = 'Maplecrest (demo)' AND score > 0`).fit);
   assert.equal((await runSearch()).added, 0);
 });
 

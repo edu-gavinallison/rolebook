@@ -16,21 +16,21 @@ const stamp = (daysAgo: number, hour = 12) => {
 
 type Seed = [company: string, title: string, place: string, stage: string, daysAgo: number, extra?: Record<string, string | number>];
 const JOBS: Seed[] = [
-  ['Harborline Freight', 'Logistics Coordinator', 'Columbus, OH', 'new', 0, { score: 96, salary: '$62,000–$70,000', fit: 'Finding out why shipments run late is the core of this job, close to the delivery tracker you built. They train new graduates.' }],
-  ['Brightpath Clinics', 'Training Coordinator', 'Remote (US)', 'new', 0, { score: 91, salary: '$60,000', fit: 'You would teach clinics a new system, close to your guides and volunteer training. About 20% travel.' }],
-  ['Cobalt Ridge', 'Program Coordinator, New Graduate', 'Chicago, IL', 'new', 1, { score: 87, salary: '$68,000–$74,000', fit: 'They run a training year for new graduates. They mention Salesforce, which you have not used yet.' }],
-  ['Parcelwise', 'Junior Logistics Coordinator', 'Chicago, IL', 'new', 1, { score: 83, fit: 'Good match for your Excel and SQL work. The posting gives no pay.' }],
-  ['Fernway Foods', 'Supply Coordinator', 'Columbus, OH', 'new', 2, { score: 80, salary: '$59,000', fit: 'The delivery tracker you built is very close to what they need. On site four days a week.' }],
-  ['Quillstone Insurance', 'Claims Coordinator', 'Columbus, OH', 'to_apply', 3, { score: 85, next_step: 'Ask for a transcript', next_date: date(1), salary: '$63,500' }],
-  ['Lumenly', 'Training Coordinator', 'Remote (US)', 'to_apply', 4, { score: 78, next_step: 'Read the résumé once more, then apply', next_date: date(0) }],
-  ['Tidewater Credit Union', 'Program Coordinator I', 'Chicago, IL', 'applied', 9, { applied_on: date(-6), next_step: 'Follow up if there is no answer', next_date: date(2) }],
-  ['Orchard Labs', 'Logistics Assistant', 'Remote (US)', 'applied', 12, { applied_on: date(-10) }],
-  ['Meridian Works', 'Coordinator, Rotation Program', 'Chicago, IL', 'applied', 15, { applied_on: date(-13) }],
-  ['Copperleaf Energy', 'Field Office Coordinator', 'Columbus, OH', 'applied', 16, { applied_on: date(-14) }],
-  ['Kestrel Systems', 'Training Coordinator', 'Chicago, IL', 'interviewing', 21, { applied_on: date(-18), next_step: 'Second interview, 2:00 PM', next_date: date(3) }],
-  ['Granite Peak Advisory', 'Events Coordinator', 'Columbus, OH', 'interviewing', 24, { applied_on: date(-20), next_step: 'Send thank-you note', next_date: date(0) }],
-  ['Elmstead Bank', 'Logistics Coordinator', 'Columbus, OH', 'rejected', 28, { applied_on: date(-26) }],
-  ['Foxglove Travel', 'Junior Coordinator', 'Remote (US)', 'closed', 20],
+  ['Harborline Software', 'Customer Success Associate', 'Denver, CO', 'new', 0, { score: 96, salary: '$62,000–$70,000', fit: 'Finding out why customers get stuck and writing the fix down is the core of this job, as it was at your help desk. They train new graduates.' }],
+  ['Brightpath Health Tech', 'Implementation Specialist', 'Remote (US)', 'new', 0, { score: 91, salary: '$64,000', fit: 'You would set up clinics on new software and teach the staff, close to your guides and volunteer training. About 20% travel.' }],
+  ['Cobalt Ridge', 'Product Analyst, New Graduate', 'Austin, TX', 'new', 1, { score: 87, salary: '$68,000–$74,000', fit: 'They run a training year for new graduates and want basic SQL, which your course project shows. They mention Salesforce, which you have not used yet.' }],
+  ['Parcelwise', 'Operations Analyst', 'Austin, TX', 'new', 1, { score: 83, fit: 'They make delivery software, and you built a delivery tracker. Good match for your Excel and SQL. The posting gives no pay.' }],
+  ['Fernway Apps', 'Onboarding Specialist', 'Denver, CO', 'new', 2, { score: 80, salary: '$59,000', fit: 'Walking new customers through their first week is close to how you trained volunteers. On site four days a week.' }],
+  ['Quillstone', 'Technical Support Specialist', 'Denver, CO', 'to_apply', 3, { score: 85, next_step: 'Ask for a transcript', next_date: date(1), salary: '$63,500' }],
+  ['Lumenly', 'Implementation Associate', 'Remote (US)', 'to_apply', 4, { score: 78, next_step: 'Read the résumé once more, then apply', next_date: date(0) }],
+  ['Tidewater Cloud', 'Customer Success Associate', 'Austin, TX', 'applied', 9, { applied_on: date(-6), next_step: 'Follow up if there is no answer', next_date: date(2) }],
+  ['Orchard Labs', 'Technical Support Associate', 'Remote (US)', 'applied', 12, { applied_on: date(-10) }],
+  ['Meridian Works', 'Associate Product Manager, Rotation Program', 'Austin, TX', 'applied', 15, { applied_on: date(-13) }],
+  ['Mossgate Data', 'Operations Associate', 'Denver, CO', 'applied', 16, { applied_on: date(-14) }],
+  ['Kestrel Systems', 'Implementation Specialist', 'Austin, TX', 'interviewing', 21, { applied_on: date(-18), next_step: 'Second interview, 2:00 PM', next_date: date(3) }],
+  ['Granite Peak Analytics', 'Product Analyst', 'Denver, CO', 'interviewing', 24, { applied_on: date(-20), next_step: 'Send thank-you note', next_date: date(0) }],
+  ['Elmstead Pay', 'Onboarding Specialist', 'Denver, CO', 'rejected', 28, { applied_on: date(-26) }],
+  ['Foxglove Travel', 'Customer Success Associate', 'Remote (US)', 'closed', 20],
 ];
 
 export function fillSampleBoard() {
@@ -57,15 +57,15 @@ export function fillSampleBoard() {
   for (const id of [1, 7]) run(`INSERT INTO kits(job_id, status, kit) VALUES(?, 'ready', ?)`, id, JSON.stringify(kit));
 
   const people: [number, string, string, string, string, string][] = [
-    [7, 'Elena Brennan', 'Training Coordinator', 'to_contact', 'Went to the same school and has the same job title.', 'Hi Elena, I saw we went to the same school. I\'m applying for the Training Coordinator role at Lumenly. What does a normal week look like for you?'],
-    [7, 'Samir Novak', 'Recruiter', 'to_contact', 'Hires for the training team.', 'Hi Samir, I\'m applying for the Training Coordinator role at Lumenly. Is there anything you wish more applicants made clear?'],
-    [8, 'Hana Whitaker', 'Program Coordinator', 'contacted', 'Works on the team in the posting.', 'Hi Hana, I applied for the Program Coordinator role at Tidewater. Which part of the job takes most of your week?'],
-    [12, 'Theo Tanaka', 'Training Lead', 'replied', 'Runs the team in the posting.', 'Hi Theo, I\'m interviewing for the Training Coordinator role at Kestrel. What makes someone good at it?'],
+    [7, 'Elena Brennan', 'Implementation Associate', 'to_contact', 'Went to the same school and has the same job title.', 'Hi Elena, I saw we went to the same school. I\'m applying for the Implementation Associate role at Lumenly. What does a normal week look like for you?'],
+    [7, 'Samir Novak', 'Recruiter', 'to_contact', 'Hires for the implementation team.', 'Hi Samir, I\'m applying for the Implementation Associate role at Lumenly. Is there anything you wish more applicants made clear?'],
+    [8, 'Hana Whitaker', 'Customer Success Associate', 'contacted', 'Works on the team in the posting.', 'Hi Hana, I applied for the Customer Success Associate role at Tidewater. Which part of the job takes most of your week?'],
+    [12, 'Theo Tanaka', 'Implementation Lead', 'replied', 'Runs the team in the posting.', 'Hi Theo, I\'m interviewing for the Implementation Specialist role at Kestrel. What makes someone good at it?'],
   ];
   for (const [job, name, title, status, why, note] of people)
     run(`INSERT INTO contacts(job_id, name, title, company, url, why, note, status) VALUES(?, ?, ?, (SELECT company FROM jobs WHERE id = ?), ?, ?, ?, ?)`, job, name, title, job, `https://example.com/people/${name.toLowerCase().replace(' ', '-')}`, `${why} Made up for the demo.`, note, status);
 
-  const companies: [string, number, number, number][] = [['Harborline Freight', 34, 2, 0], ['Cobalt Ridge', 58, 1, 1], ['Kestrel Systems', 21, 1, 21], ['Copperleaf Energy', 12, 0, 45], ['Elmstead Bank', 76, 0, 95]];
+  const companies: [string, number, number, number][] = [['Harborline Software', 34, 2, 0], ['Cobalt Ridge', 58, 1, 1], ['Kestrel Systems', 21, 1, 21], ['Mossgate Data', 12, 0, 45], ['Elmstead Pay', 76, 0, 95]];
   for (const [name, total, matching, quiet] of companies) {
     const id = name.toLowerCase().split(' ')[0];
     run(`INSERT INTO companies(name, key, careers_url, system, board, last_match_at, last_checked_at, last_result, open_total, open_matching) VALUES(?, ?, ?, 'greenhouse', ?, ?, ?, ?, ?, ?)`,
@@ -76,8 +76,8 @@ export function fillSampleBoard() {
     ['outreach', 'Lumenly (demo): found 2 people and drafted messages', 1, 9],
     ['search', 'Searched 2 angles: 17 postings found, 6 skipped (repeats, lists, too old, or seen before), 4 already closed, 2 not a fit, 5 added to your board', 0, 5],
     ['search', 'Read 201 openings at 5 companies: 2 new roles for you, 3 needed more experience', 0, 6],
-    ['review', 'Harborline Freight (demo): sent back 1 line', 0, 7],
-    ['resume', 'Harborline Freight (demo): résumé ready, 6 lines tailored', 0, 8],
+    ['review', 'Harborline Software (demo): sent back 1 line', 0, 7],
+    ['resume', 'Harborline Software (demo): résumé ready, 6 lines tailored', 0, 8],
   ];
   for (const [part, message, ago, hour] of events) run('INSERT INTO events(part, message, created_at) VALUES(?, ?, ?)', part, message, stamp(ago, hour));
 }

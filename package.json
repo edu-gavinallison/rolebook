@@ -2,7 +2,7 @@
   "name": "rolebook",
   "version": "0.1.0",
   "private": true,
-  "description": "A local-first job search helper: finds open roles, tailors your résumé without inventing anything, and drafts outreach. You apply, and you press Send.",
+  "description": "A local-first job search helper for new graduates breaking into tech: finds open roles, tailors your résumé without inventing anything, and drafts outreach. You apply, and you press Send.",
   "license": "MIT",
   "type": "module",
   "engines": {

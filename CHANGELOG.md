@@ -7,6 +7,7 @@ Changes people will notice, newest first. Versions follow [Semantic Versioning](
 First public version.
 
 - Daily check of more than 2,100 employers' public job lists on Greenhouse, Lever and Ashby, plus any you add
+- Made for new graduates breaking into tech, with settings for other fields
 - Early-career jobs by default: senior titles and postings that ask for too much experience are left out
 - Every new role scored against what you wrote about yourself, with a reason
 - The best roles prepared by themselves each day: résumé, people, a LinkedIn message and an email, within a daily limit

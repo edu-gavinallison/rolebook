@@ -9,12 +9,13 @@
   // What you want. The daily company check, the web search and the ranking all use this.
   "search": {
     // List 5 to 15 job titles. More titles find more jobs: employers use many names for the same work.
-    // Every word must be in a posting's title, in any order. "Coordinator", "associate", "analyst"
-    // and similar count as the same, so "Program coordinator" also finds "Program Associate".
-    "roles": ["Program coordinator", "Logistics coordinator", "Training coordinator", "Operations coordinator", "Program assistant", "Logistics analyst"],
+    // Every word must be in a posting's title, in any order. "Associate", "specialist", "coordinator"
+    // and similar count as the same, so "Implementation specialist" also finds "Implementation Associate".
+    // If you code, try "Software engineer", "QA engineer", "Data analyst" and "Solutions engineer".
+    "roles": ["Customer success associate", "Implementation specialist", "Technical support specialist", "Onboarding specialist", "Product analyst", "Operations analyst", "Associate product manager"],
     "level": "Entry level or new graduate",
     // A city, a state, a country, or "Remote (US)". Use "United States" for anywhere in the country.
-    "locations": ["Columbus, OH", "Chicago, IL", "Remote (US)"],
+    "locations": ["Denver, CO", "Austin, TX", "Remote (US)"],
     "industries": [], // Empty means any.
     "avoid": ["Unpaid roles", "Commission-only pay"],
     "notes": "Can start two weeks after an offer.",
@@ -57,7 +58,7 @@
   },
 
   // Things you've already decided, so they stay off the "Before you apply" list.
-  "alreadySettled": ["I'm happy to work on site or hybrid in Columbus or Chicago."],
+  "alreadySettled": ["I'm happy to work on site or hybrid in Denver or Austin."],
 
   "outreach": {
     "maxPeople": 3, // 1 to 3 for each role

@@ -7,14 +7,15 @@ Alex Rivera is made up. Replace every line below with your own.
 
 # About me
 
-- Economics graduate, May 2026. Working part time at the university help desk while I look.
+- Psychology graduate, May 2026. Working part time at the university help desk while I look.
 - I like work where I talk to people about a problem, map it out, then fix it.
 - Strongest proof: the help desk guides, and the food bank delivery tracker that is still used every week.
 - I can start two weeks after an offer.
 
 ## What I want
 
-- Program, logistics or training coordinator roles at a company that trains new graduates.
+- A first job at a tech company, working with customers or on how the company runs: customer success, implementation,
+  support, operations or product. I don't want to be a software engineer.
 - A team I can learn from in person at least part of the week.
 
 ## Watch out for

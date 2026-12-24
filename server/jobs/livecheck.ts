@@ -182,7 +182,7 @@ async function askBoard(link: string, wanted: string, sources: Settings['sources
 
 /** Check one posting. */
 export async function checkPosting(link: string, title: string, sources: Settings['sources']): Promise<Verdict> {
-  if (config.demo) return { status: 'live', reason: 'Open (demo)', text: demoPosting('A made-up employer', title, 'Columbus, OH') };
+  if (config.demo) return { status: 'live', reason: 'Open (demo)', text: demoPosting('A made-up employer', title, 'Denver, CO') };
   try {
     if (isJobList(link)) return { status: 'unverified', reason: 'This link opens a list of jobs, not one posting' };
     const fromBoard = await askBoard(link, title, sources).catch(() => null);
