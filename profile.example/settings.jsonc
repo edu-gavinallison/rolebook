@@ -1,0 +1,63 @@
+// Your settings. Lines that start with // are notes and are ignored.
+// Every option is explained in docs/configuration.md. Alex Rivera is made up: replace the details with your own.
+{
+  "name": "Alex Rivera",
+
+  // "auto" uses this computer's time zone. Or name one, such as "Europe/London".
+  "timezone": "auto",
+
+  // What the weekly search looks for.
+  "search": {
+    "roles": ["Program coordinator", "Logistics coordinator", "Training coordinator"],
+    "level": "Entry level or new graduate",
+    "locations": ["Columbus, OH", "Chicago, IL", "Remote (US)"],
+    "industries": [], // Empty means any.
+    "avoid": ["Unpaid roles", "Commission-only pay"],
+    "notes": "Can start two weeks after an offer.",
+    "helpers": 6, // How many searches run side by side (1 to 8). Fewer costs less.
+    "searchesPerHelper": 6,
+    "maxAgeDays": 45,
+    // Uses Claude each time it runs, so it starts switched off. You can always press "Search now".
+    "weekly": { "enabled": false, "day": "Sunday", "time": "07:00" }
+  },
+
+  // Which job titles the daily company check keeps. Whole words, capitals ignored. An empty list allows anything,
+  // except titleHasAny, which needs at least one entry.
+  "filter": {
+    "titleHasAny": ["coordinator", "logistics", "training"],
+    "levelHasAny": [], // For example "new grad", "junior", "associate".
+    "titleHasNone": ["senior", "sr", "manager", "director", "lead", "principal"],
+    "locationHasAny": ["columbus", "chicago", "remote", "united states"]
+  },
+
+  // Companies to check every day, for free. Use the link to the page that lists all their jobs.
+  // For example: { "name": "Acme", "careersUrl": "https://job-boards.greenhouse.io/acme" }
+  "companies": [],
+  "companyCheck": { "enabled": true, "time": "06:30" },
+
+  // Where the daily check may read from. docs/job-sources.md says why Workable starts switched off.
+  "sources": { "greenhouse": true, "lever": true, "ashby": true, "workable": false },
+
+  "resume": {
+    "pageSize": "letter", // or "a4"
+    "coverLetter": "when-asked", // or "always" or "never"
+    "neverSay": ["expert"] // Words that must never appear in a rewritten line.
+  },
+
+  // Things you've already decided, so they stay off the "Before you apply" list.
+  "alreadySettled": ["I'm happy to work on site or hybrid in Columbus or Chicago."],
+
+  "outreach": {
+    "maxPeople": 3, // 1 to 3 for each role
+    "school": "Lakeview State University (made up)", // Looks for alumni first. Leave "" to skip.
+    "lookFor": ["People in the same role", "The recruiter for this team"],
+    "noteMaxCharacters": 300,
+    "tone": "Friendly and brief. No flattery."
+  },
+
+  // "opus", "sonnet" and "haiku" mean the newest of each. A full model name works too.
+  "models": { "plan": "opus", "search": "haiku", "rank": "opus", "resume": "sonnet", "review": "sonnet", "outreach": "sonnet" },
+
+  // A safety stop for each AI call, in US dollars.
+  "maxCostPerCallUsd": 2
+}

@@ -1,0 +1,100 @@
+// The job boards Rolebook can read directly: each is a public list the hiring system publishes for an employer.
+// docs/job-sources.md records what each provider says about reading it. A source ships switched on only when its
+// provider documents the list for public use.
+import { fetchText } from '../net.ts';
+import { isoDate, text, webUrl } from './format.ts';
+
+export type System = 'greenhouse' | 'lever' | 'ashby' | 'workable';
+
+export interface Opening {
+  title: string;
+  url: string;
+  location: string | null;
+  posted_at: string | null;
+  remote: boolean;
+}
+
+/** Which board a careers or posting link belongs to. Null when it isn't one we can read. */
+export function detectBoard(link: string | null | undefined): { system: System; board: string } | null {
+  let u: URL;
+  try {
+    u = new URL(link ?? '');
+  } catch {
+    return null;
+  }
+  const host = u.hostname.toLowerCase();
+  const first = u.pathname.split('/').filter(Boolean)[0];
+  const eu = host.includes('.eu.') ? 'eu:' : '';
+  const found = (system: System, id: string | null | undefined) => (id && /^[\w.-]+$/.test(id) ? { system, board: eu + id } : null);
+  if (/^(job-)?boards(\.eu)?\.greenhouse\.io$/.test(host)) return found('greenhouse', first === 'embed' ? u.searchParams.get('for') : first);
+  if (/^jobs(\.eu)?\.lever\.co$/.test(host)) return found('lever', first);
+  if (host === 'jobs.ashbyhq.com') return found('ashby', first && decodeURIComponent(first));
+  if (host === 'apply.workable.com') return found('workable', first);
+  return null;
+}
+
+const bare = (board: string) => board.replace(/^eu:/, '');
+const eu = (board: string) => (board.startsWith('eu:') ? '.eu' : '');
+
+export type GetJson = (url: string) => Promise<{ status: number; json: any }>;
+export const getJson: GetJson = async (url) => {
+  const r = await fetchText(url, { accept: 'application/json' });
+  if (r.status !== 200) return { status: r.status, json: null };
+  try {
+    return { status: 200, json: JSON.parse(r.body) };
+  } catch {
+    throw new Error("the board's answer couldn't be read");
+  }
+};
+
+const place = (...parts: unknown[]) => text(parts.filter(Boolean).join(', '));
+
+/** Every opening on one board. */
+export async function readBoard(system: System, board: string, get: GetJson = getJson): Promise<Opening[]> {
+  const id = encodeURIComponent(bare(board));
+  const load = async (url: string) => {
+    const r = await get(url);
+    if (r.status === 404) throw new Error('board not found; check the careers link');
+    if (r.status !== 200) throw new Error(`the board answered HTTP ${r.status}`);
+    return r.json;
+  };
+  const rows: { title: unknown; url: unknown; location: string | null; posted: unknown; remote: boolean }[] = [];
+  const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+  if (system === 'greenhouse') {
+    for (const x of list((await load(`https://boards-api${eu(board)}.greenhouse.io/v1/boards/${id}/jobs`)).jobs))
+      rows.push({ title: x.title, url: x.absolute_url, location: text(x.location?.name), posted: x.first_published ?? x.updated_at, remote: false });
+  } else if (system === 'lever') {
+    for (const x of list(await load(`https://api${eu(board)}.lever.co/v0/postings/${id}?mode=json`)))
+      rows.push({ title: x.text, url: x.hostedUrl, location: text(x.categories?.location), posted: x.createdAt ? new Date(x.createdAt).toISOString() : null, remote: x.workplaceType === 'remote' });
+  } else if (system === 'ashby') {
+    // Unlisted Ashby jobs are meant to be reached by direct link only, so they are skipped.
+    for (const x of list((await load(`https://api.ashbyhq.com/posting-api/job-board/${id}`)).jobs).filter((x) => x.isListed !== false))
+      rows.push({ title: x.title, url: x.jobUrl, location: text(x.location), posted: x.publishedAt, remote: Boolean(x.isRemote) });
+  } else {
+    for (const x of list((await load(`https://apply.workable.com/api/v1/widget/accounts/${id}`)).jobs))
+      rows.push({ title: x.title, url: x.url, location: place(x.city, x.state, x.country), posted: x.published_on ?? x.created_at, remote: Boolean(x.telecommuting) });
+  }
+  return rows.flatMap((r) => {
+    const title = text(r.title);
+    const url = webUrl(r.url);
+    return title && url ? [{ title, url, location: r.location, posted_at: isoDate(r.posted), remote: r.remote }] : [];
+  });
+}
+
+/** The API address for one posting, for the systems that have one. Gives an exact "open or closed" answer. */
+export function postingApi(link: string): { system: System; api: string; id: string } | null {
+  const b = detectBoard(link);
+  if (!b) return null;
+  const u = new URL(link);
+  const seg = u.pathname.split('/').filter(Boolean);
+  const board = encodeURIComponent(bare(b.board));
+  if (b.system === 'greenhouse') {
+    const id = seg.includes('jobs') ? seg[seg.indexOf('jobs') + 1] : u.searchParams.get('token');
+    return id && /^\d+$/.test(id) ? { system: b.system, api: `https://boards-api${eu(b.board)}.greenhouse.io/v1/boards/${board}/jobs/${id}`, id } : null;
+  }
+  const id = seg[1];
+  if (!id || !/^[\w-]+$/.test(id)) return null;
+  if (b.system === 'lever') return { system: b.system, api: `https://api${eu(b.board)}.lever.co/v0/postings/${board}/${id}`, id };
+  if (b.system === 'ashby') return { system: b.system, api: `https://api.ashbyhq.com/posting-api/job-board/${board}`, id };
+  return null;
+}

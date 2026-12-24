@@ -1,0 +1,39 @@
+// Finds up to three people tied to a role and drafts a note to each. There is no code here, or anywhere in Rolebook,
+// that sends a message: you copy the draft, change it, and send it yourself.
+import { ask } from './ai/claude.ts';
+import { bullets, fillPrompt } from './ai/prompts.ts';
+import { all, run, log } from './db.ts';
+import { plainText, text, webUrl } from './jobs/format.ts';
+import { jobById } from './jobs/tracker.ts';
+import { requireProfile } from './settings.ts';
+
+/** Cut at a word, never in the middle of one. */
+export const shorten = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, '')}…`);
+
+export async function findPeople(jobId: number): Promise<void> {
+  const { settings, about } = requireProfile();
+  const job = jobById(jobId);
+  if (!job) throw new Error("That role isn't on the board any more.");
+  const o = settings.outreach;
+  const answer = await ask<{ people?: any[] }>({
+    kind: 'outreach', model: settings.models.outreach, maxCostUsd: settings.maxCostPerCallUsd, webSearch: true, maxTurns: 12, timeoutMs: 8 * 60_000, about: { job },
+    // The posting itself isn't included: this step can search the web, so it gets no text written by strangers.
+    prompt: fillPrompt('outreach', {
+      name: settings.name, about, tone: o.tone || 'Friendly and brief', maxPeople: String(o.maxPeople), noteMaxCharacters: String(o.noteMaxCharacters),
+      job: `${job.title} at ${job.company}${job.location ? `, ${job.location}` : ''}`,
+      lookFor: bullets([...(o.school ? [`People who went to ${o.school}`] : []), ...o.lookFor], '- People in the same role or team, then the recruiter'),
+    }),
+  });
+  const known = all<{ name: string; company: string }>('SELECT name, company FROM contacts');
+  let added = 0;
+  for (const p of (Array.isArray(answer.people) ? answer.people : []).slice(0, o.maxPeople)) {
+    const name = text(p?.name, 100);
+    const url = webUrl(p?.url);
+    if (!name || !url || known.some((k) => plainText(k.name) === plainText(name) && plainText(k.company) === plainText(job.company))) continue;
+    const note = String(p.note ?? '').trim();
+    run('INSERT INTO contacts(job_id, name, title, company, url, why, note, email_draft) VALUES(?, ?, ?, ?, ?, ?, ?, ?)',
+      jobId, name, text(p.title), job.company, url, text(p.why, 600), note ? shorten(note, o.noteMaxCharacters) : null, String(p.email ?? '').trim().slice(0, 2000) || null);
+    added++;
+  }
+  log('outreach', added ? `${job.company}: found ${added} ${added === 1 ? 'person' : 'people'} and drafted notes` : `${job.company}: no one could be confirmed from public search results`);
+}

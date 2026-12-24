@@ -1,0 +1,215 @@
+// The web server: the app's files, and a small JSON API that only the app itself may use.
+import fs from 'node:fs';
+import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import path from 'node:path';
+import { aiProblem } from './ai/claude.ts';
+import { hostAllowed, originAllowed, signedIn, signIn } from './auth.ts';
+import { config, ROOT } from './config.ts';
+import { all, get } from './db.ts';
+import { addCompany, deleteCompany, listCompanies } from './jobs/companies.ts';
+import { toJobRow, text } from './jobs/format.ts';
+import { checkPosting, saveVerdict } from './jobs/livecheck.ts';
+import { addJobs, deleteContact, deleteJob, jobById, listContacts, listJobs, updateContact, updateJob } from './jobs/tracker.ts';
+import { findPeople } from './outreach.ts';
+import { letterDocx, letterHtml, resumeDocx, resumeHtml } from './resume/document.ts';
+import { buildKit, kitFor } from './resume/kit.ts';
+import { parseResume } from './resume/parse.ts';
+import { startCompanyCheck, startSearch } from './scheduler.ts';
+import { createStarterFiles, isProfileFile, loadProfile, parseSettings, PROFILE_FILES, readProfileFile, writeProfileFile, type ProfileFile } from './settings.ts';
+import { listWork, startWork } from './work.ts';
+
+const WEB = path.join(ROOT, 'web');
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+/** The sign-in page and what it needs. Nothing here says anything about you. */
+const PUBLIC = new Set(['/signin.html', '/signin.js', '/styles.css', '/icon.svg']);
+
+const HEADERS = {
+  // Only our own files run. Text from a posting can't turn into a script, a style or a request elsewhere.
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'cache-control': 'no-store',
+};
+
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function send(res: ServerResponse, status: number, type: string, body: string | Buffer, extra: Record<string, string> = {}) {
+  res.writeHead(status, { ...HEADERS, 'content-type': type, ...extra }).end(body);
+}
+const sendJson = (res: ServerResponse, body: unknown, status = 200) => send(res, status, 'application/json; charset=utf-8', JSON.stringify(body));
+
+async function readBody(req: IncomingMessage): Promise<Record<string, any>> {
+  // A form on another site can't send this type without the browser asking us first, and we never say yes.
+  if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'Send JSON.');
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) {
+    if ((size += c.length) > 1_000_000) throw new HttpError(413, "That's too long.");
+    chunks.push(c as Buffer);
+  }
+  try {
+    const v = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    if (v && typeof v === 'object' && !Array.isArray(v)) return v;
+  } catch {
+    /* Reported below. */
+  }
+  throw new HttpError(400, "That request couldn't be read.");
+}
+
+/** What the app shows on every screen. */
+function state() {
+  const { settings, resume, problems } = loadProfile();
+  const spent = get<{ cost: number; calls: number }>(`SELECT COALESCE(SUM(cost_usd), 0) AS cost, COUNT(*) AS calls FROM runs WHERE created_at > datetime('now', '-30 days')`)!;
+  return {
+    demo: config.demo, name: settings.name || resume?.name || '', problems, aiProblem: aiProblem(), claudeAuth: config.claudeAuth, spent,
+    jobs: listJobs(), contacts: listContacts(), companies: listCompanies(settings.sources),
+    events: all('SELECT part, level, message, created_at FROM events ORDER BY id DESC LIMIT 40'), work: listWork(),
+    schedule: { weekly: settings.search.weekly, companyCheck: settings.companyCheck, timezone: settings.timezone },
+  };
+}
+
+/** Check a file before saving it, so a typo is caught while you're still looking at it. */
+function saveFile(file: ProfileFile, body: string) {
+  if (file === 'settings') {
+    const { problems } = parseSettings(body);
+    if (problems.length) throw new HttpError(400, problems.join(' '));
+  }
+  if (file === 'resume') parseResume(body);
+  writeProfileFile(file, body);
+}
+
+const needAi = () => {
+  const problem = aiProblem();
+  const setup = loadProfile().problems;
+  if (setup.length) throw new HttpError(400, `Finish setup first. ${setup[0]}`);
+  if (problem) throw new HttpError(400, problem);
+};
+
+async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
+  const [, , area, idText, action] = url.pathname.split('/');
+  const route = `${req.method} ${area}${idText ? '/:id' : ''}${action ? `/${action}` : ''}`;
+  const id = Number(idText);
+  const numbered = ['jobs', 'contacts', 'companies'].includes(area);
+  if (idText && numbered && !Number.isInteger(id)) throw new HttpError(404, 'Not found.');
+  const job = () => {
+    const found = jobById(id);
+    if (!found) throw new HttpError(404, "That role isn't on the board any more.");
+    return found;
+  };
+  const body = req.method === 'GET' ? {} : await readBody(req);
+  const ok = (extra: object = {}) => sendJson(res, { ok: true, ...extra });
+
+  switch (route) {
+    case 'GET state': return sendJson(res, state());
+    case 'GET export': {
+      const data = { exported_at: new Date().toISOString(), jobs: all('SELECT * FROM jobs'), contacts: all('SELECT * FROM contacts'), companies: all('SELECT * FROM companies') };
+      return send(res, 200, 'application/json; charset=utf-8', JSON.stringify(data, null, 2), { 'content-disposition': 'attachment; filename="rolebook-export.json"' });
+    }
+
+    case 'GET jobs/:id': return sendJson(res, { job: job(), kit: kitFor(id), contacts: all('SELECT * FROM contacts WHERE job_id = ? ORDER BY id', id) });
+    case 'POST jobs': {
+      // The link is optional here, so a role someone told you about can go on the board too.
+      const row = toJobRow({ ...body, url: body.url || 'https://example.com/' });
+      if (!row) throw new HttpError(400, 'Add a company, a title, and a link that starts with http:// or https://.');
+      const posting = String(body.posting_text ?? '').trim().slice(0, 60_000) || null;
+      const { ids } = addJobs([{ ...row, url: body.url ? row.url : null, posting_text: posting }], 'you');
+      if (!ids.length) throw new HttpError(409, 'That role is already on your board.');
+      return ok({ id: ids[0] });
+    }
+    case 'PATCH jobs/:id': job(); updateJob(id, body); return ok();
+    case 'DELETE jobs/:id': deleteJob(id); return ok();
+    case 'POST jobs/:id/check': {
+      const { url: link, title } = job();
+      if (!link) throw new HttpError(400, 'Add a link to this role first.');
+      const verdict = await checkPosting(link, title, loadProfile().settings.sources);
+      saveVerdict(id, verdict);
+      return ok({ status: verdict.status, reason: verdict.reason });
+    }
+    case 'POST jobs/:id/kit': needAi(); void startWork(`kit-${id}`, 'resume', `Résumé for ${job().company}`, (p) => buildKit(id, p)); return ok();
+    case 'POST jobs/:id/people': needAi(); void startWork(`people-${id}`, 'outreach', `People at ${job().company}`, () => findPeople(id)); return ok();
+
+    case 'PATCH contacts/:id': updateContact(id, body); return ok();
+    case 'DELETE contacts/:id': deleteContact(id); return ok();
+
+    case 'POST companies':
+      if (!addCompany(text(body.name) ?? '', body.careers_url || null)) throw new HttpError(409, 'That company is already on the list.');
+      return ok();
+    case 'DELETE companies/:id': deleteCompany(id); return ok();
+
+    case 'POST search': needAi(); void startSearch(); return ok();
+    case 'POST company-check': {
+      const { settings, problems } = loadProfile();
+      if (problems.length) throw new HttpError(400, `Finish setup first. ${problems[0]}`);
+      void startCompanyCheck(settings, true);
+      return ok();
+    }
+
+    case 'POST setup': return ok({ made: config.demo ? [] : createStarterFiles() });
+    case 'GET files/:id':
+      if (!isProfileFile(idText)) break;
+      return sendJson(res, { name: PROFILE_FILES[idText], text: readProfileFile(idText) ?? '' });
+    case 'PUT files/:id':
+      if (!isProfileFile(idText)) break;
+      saveFile(idText, String(body.text ?? ''));
+      return ok();
+  }
+  throw new HttpError(404, 'Not found.');
+}
+
+/** /documents/<job>/resume.docx, resume, letter.docx or letter */
+function documents(res: ServerResponse, url: URL) {
+  const [, , idText, name] = url.pathname.split('/');
+  const kit = kitFor(Number(idText) || 0)?.kit;
+  const letter = kit?.coverLetter;
+  const isLetter = name?.startsWith('letter');
+  if (!kit || !['resume', 'resume.docx', 'letter', 'letter.docx'].includes(name) || (isLetter && !letter)) throw new HttpError(404, "That document isn't ready.");
+  const size = loadProfile().settings.resume.pageSize as 'letter' | 'a4';
+  if (!name.endsWith('.docx')) return send(res, 200, TYPES['.html'], isLetter ? letterHtml(kit.resume, letter!, size) : resumeHtml(kit.resume, size));
+  // Employers see this name, so it says who you are and nothing about which kit it is.
+  const file = `${kit.resume.name} ${isLetter ? 'Cover Letter' : 'Resume'}.docx`;
+  const ascii = file.normalize('NFKD').replace(/[^\w .-]/g, '').trim();
+  send(res, 200, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', isLetter ? letterDocx(kit.resume, letter!, size) : resumeDocx(kit.resume, size), {
+    'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file)}`,
+  });
+}
+
+function staticFile(res: ServerResponse, pathname: string) {
+  const name = pathname === '/' ? 'index.html' : pathname.slice(1);
+  const type = TYPES[path.extname(name)];
+  // One flat folder of files. A name with a slash or a leading dot is never looked up.
+  if (!type || !/^[a-z][\w-]*\.\w+$/.test(name) || !fs.existsSync(path.join(WEB, name))) throw new HttpError(404, 'Not found.');
+  send(res, 200, type, fs.readFileSync(path.join(WEB, name)));
+}
+
+async function handle(req: IncomingMessage, res: ServerResponse) {
+  if (!hostAllowed(req)) throw new HttpError(403, 'Rolebook only answers on localhost. To use another name, add it to ROLEBOOK_ALLOWED_HOSTS in .env.');
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  if (!['GET', 'HEAD'].includes(req.method ?? '') && !originAllowed(req)) throw new HttpError(403, 'That request came from another site.');
+  if (config.token && req.method === 'POST' && url.pathname === '/api/signin') {
+    const r = signIn(req, String((await readBody(req)).token ?? ''));
+    return send(res, r.status, 'application/json', JSON.stringify({ ok: !r.error, error: r.error }), r.cookie ? { 'set-cookie': r.cookie } : {});
+  }
+  if (!signedIn(req) && !PUBLIC.has(url.pathname)) {
+    if (url.pathname === '/') return void res.writeHead(302, { location: '/signin.html' }).end();
+    throw new HttpError(401, 'Sign in first.');
+  }
+  if (url.pathname.startsWith('/api/')) return api(req, res, url);
+  if (!['GET', 'HEAD'].includes(req.method ?? '')) throw new HttpError(405, 'Not allowed.');
+  if (url.pathname.startsWith('/documents/')) return documents(res, url);
+  staticFile(res, url.pathname);
+}
+
+export const createServer = () =>
+  http.createServer((req, res) => {
+    handle(req, res).catch((e: Error) => {
+      if (res.headersSent) return res.end();
+      // Our own errors are written for people. They say what to fix, and hold no secrets.
+      sendJson(res, { ok: false, error: e.message }, e instanceof HttpError ? e.status : 400);
+    });
+  });

@@ -1,0 +1,20 @@
+/* The résumé and cover letter page, on screen and on paper. */
+* { box-sizing: border-box; }
+body { margin: 0; background: #dfe4ee; color: #111; font: 10.5pt/1.32 Calibri, Carlito, "Segoe UI", Arial, sans-serif; }
+.bar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: center; padding: 12px; background: #040a1c; color: #f1f5ff; font: 16px/1.4 system-ui, sans-serif; }
+.bar p { margin: 0; }
+.bar button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #1f6be0; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.bar button:focus-visible { outline: 3px solid #5ec8ff; outline-offset: 2px; }
+.sheet { margin: 24px auto; padding: 0.7in; background: #fff; box-shadow: 0 4px 24px rgb(4 10 28 / .2); }
+header { text-align: center; }
+h1 { margin: 0; font-size: 18pt; line-height: 1.2; }
+header p { margin: 2pt 0 0; }
+h2 { margin: 9pt 0 3pt; padding-bottom: 1pt; border-bottom: .75pt solid #808080; font-size: 11pt; text-transform: uppercase; break-after: avoid; }
+h3 { display: flex; justify-content: space-between; gap: 12pt; margin: 4pt 0 1pt; font-size: inherit; font-weight: 400; break-after: avoid; }
+h3 span:last-child { flex: none; }
+p { margin: 0 0 2pt; overflow-wrap: anywhere; }
+ul { margin: 0; padding-left: 13pt; }
+li { margin-bottom: 1.5pt; break-inside: avoid; }
+.letter p { margin: 0 0 9pt; font-size: 11pt; line-height: 1.45; }
+@media (max-width: 700px) { .sheet { width: auto !important; min-height: 0 !important; margin: 0; padding: 24px; } h3 { flex-wrap: wrap; gap: 0 12pt; } }
+@media print { body { background: none; } .bar { display: none; } .sheet { width: auto !important; min-height: 0 !important; margin: 0; padding: 0; box-shadow: none; } }
