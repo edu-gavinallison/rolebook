@@ -8,6 +8,8 @@ import { loadProfile } from './settings.ts';
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000);
 const date = (offset: number) => day(offset).toLocaleDateString('en-CA');
+/** The next weekday from then, because nobody interviews on a Sunday. */
+const weekday = (offset: number) => date(offset + ({ 0: 1, 6: 2 }[day(offset).getDay()] ?? 0));
 const stamp = (daysAgo: number, hour = 12) => {
   const d = day(-daysAgo);
   d.setHours(hour, 5, 0, 0);
@@ -23,11 +25,11 @@ const JOBS: Seed[] = [
   ['Fernway Apps', 'Onboarding Specialist', 'Denver, CO', 'new', 2, { score: 80, salary: '$59,000', fit: 'Walking new customers through their first week is close to how you trained volunteers. On site four days a week.' }],
   ['Quillstone', 'Technical Support Specialist', 'Denver, CO', 'to_apply', 3, { score: 85, next_step: 'Ask for a transcript', next_date: date(1), salary: '$63,500' }],
   ['Lumenly', 'Implementation Associate', 'Remote (US)', 'to_apply', 4, { score: 78, next_step: 'Read the résumé once more, then apply', next_date: date(0) }],
-  ['Tidewater Cloud', 'Customer Success Associate', 'Austin, TX', 'applied', 9, { applied_on: date(-6), next_step: 'Follow up if there is no answer', next_date: date(2) }],
+  ['Tidewater Cloud', 'Customer Success Associate', 'Austin, TX', 'applied', 9, { applied_on: date(-6), next_step: 'Follow up if there is no answer', next_date: weekday(2) }],
   ['Orchard Labs', 'Technical Support Associate', 'Remote (US)', 'applied', 12, { applied_on: date(-10) }],
   ['Meridian Works', 'Associate Product Manager, Rotation Program', 'Austin, TX', 'applied', 15, { applied_on: date(-13) }],
   ['Mossgate Data', 'Operations Associate', 'Denver, CO', 'applied', 16, { applied_on: date(-14) }],
-  ['Kestrel Systems', 'Implementation Specialist', 'Austin, TX', 'interviewing', 21, { applied_on: date(-18), next_step: 'Second interview, 2:00 PM', next_date: date(3) }],
+  ['Kestrel Systems', 'Implementation Specialist', 'Austin, TX', 'interviewing', 21, { applied_on: date(-18), next_step: 'Second interview, 2:00 PM', next_date: weekday(3) }],
   ['Granite Peak Analytics', 'Product Analyst', 'Denver, CO', 'interviewing', 24, { applied_on: date(-20), next_step: 'Send thank-you note', next_date: date(0) }],
   ['Elmstead Pay', 'Onboarding Specialist', 'Denver, CO', 'rejected', 28, { applied_on: date(-26) }],
   ['Foxglove Travel', 'Customer Success Associate', 'Remote (US)', 'closed', 20],

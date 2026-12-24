@@ -101,7 +101,7 @@ export async function setupScreen(ui) {
       labelled('original', 'What Rolebook read', box, 'Fix anything that came out wrong. The next step sorts this text into sections.'),
       lost > 0 && h('p', { class: 'warn field' }, `${count(lost, 'letter')} couldn't be read and ${lost === 1 ? 'shows' : 'show'} as \ufffd. Type the right ${lost === 1 ? 'one' : 'ones'} in.`),
       h('div', { class: 'choices field' },
-        h('div', {}, step('Sort it with Claude', sort('claude'), { class: noClaude ? '' : 'primary', disabled: Boolean(noClaude) }), quiet(state.demo ? 'The demo answers by itself and sends nothing.' : noClaude ? `Not connected yet. ${noClaude}` : 'Best result. Sends this text to Claude, contact details included. Costs about $0.04.')),
+        h('div', {}, step('Sort it with Claude', sort('claude'), { class: noClaude ? '' : 'primary', disabled: Boolean(noClaude) }), quiet(state.demo ? 'The demo answers by itself and sends nothing.' : noClaude ? 'Not connected yet. See "Claude use" on this page.' : 'Best result. Sends this text to Claude, contact details included. Costs about $0.04.')),
         h('div', {}, step('Sort it without AI', sort('rules'), { class: noClaude ? 'primary' : '' }), quiet('Free, and nothing leaves this computer. Expect to fix a few lines.'))),
       error,
       h('div', { class: 'row field' }, button('Start over', () => { resume = null; redraw(); }, { class: 'plain' })),
@@ -113,7 +113,7 @@ export async function setupScreen(ui) {
     const showNotes = () => notes.replaceChildren(...[
       resume.problem ? h('p', { class: 'bad' }, resume.problem)
         : resume.changed.length || resume.leftOut.length ? h('p', { class: 'warn' }, 'Look at these before you save.')
-          : h('p', { class: 'good' }, 'Every word matches your original, and nothing is missing.'),
+          : h('p', { class: 'good' }, 'Every word matches your original, and nothing is missing. Check that each line is under the right job.'),
       lines('Not word for word in your original', resume.changed), lines('In your original, but not in the new version', resume.leftOut),
     ].filter(Boolean));
     let timer;
@@ -230,6 +230,20 @@ export async function setupScreen(ui) {
     return h('div', { class: `bar ${kind}`, 'aria-hidden': 'true' }, fill);
   };
 
+  const DOCS = 'https://github.com/edu-gavinallison/rolebook/blob/main/docs/claude-access.md';
+  const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+  /** The key goes in a file, never through this page, so these are steps rather than a box to type in. */
+  const connectSteps = () => [
+    h('p', { class: 'warn small' }, 'Not connected yet. You can finish the three setup steps without it.'),
+    h('ol', { class: 'steps' },
+      h('li', {}, 'Install ', link('https://code.claude.com/docs', 'Claude Code'), ', the program Rolebook uses to reach Claude.'),
+      h('li', {}, 'Make an API key in the ', link('https://platform.claude.com', 'Claude Console'), '. It works like a password, and you pay for what you use.'),
+      h('li', {}, 'In a terminal, in the Rolebook folder, open the settings file named .env. On a Mac, type ', h('code', {}, 'open -e .env'), '. On Windows, type ', h('code', {}, 'notepad .env'), '.'),
+      h('li', {}, 'Paste your key right after ', h('code', {}, 'ANTHROPIC_API_KEY='), ' and save.'),
+      h('li', {}, 'Stop Rolebook with Ctrl+C, then start it again with ', h('code', {}, 'npm start'), '.')),
+    h('p', { class: 'quiet small' }, link(DOCS, 'Other ways to connect, and what it costs')),
+  ];
+
   function claudeCard() {
     const { purposes, days } = data.usage;
     const { autopilot, companyCheck, spentToday } = state.schedule;
@@ -246,7 +260,7 @@ export async function setupScreen(ui) {
     };
     return card('Claude use',
       state.demo ? h('p', { class: 'quiet small' }, 'Made-up numbers. The demo never contacts Claude.')
-        : h('p', { class: state.aiProblem ? 'warn small' : 'quiet small' }, state.aiProblem ? `${state.aiProblem} You can finish these three steps without it.` : state.claudeAuth === 'api-key' ? 'Connected with the API key in your .env file.' : 'Connected with your Claude Code account.'),
+        : state.aiProblem ? connectSteps() : h('p', { class: 'quiet small' }, state.claudeAuth === 'api-key' ? 'Connected with the API key in your .env file.' : 'Connected with your Claude Code account.'),
       h('div', { class: 'field' },
         h('p', {}, h('b', { class: 'big' }, `$${spentToday.toFixed(2)}`), h('span', { class: 'quiet' }, byItself ? ` of $${limit.toFixed(2)} today` : ' today')),
         byItself && bar(limit ? spentToday / limit : 1, reached ? 'full' : ''),
