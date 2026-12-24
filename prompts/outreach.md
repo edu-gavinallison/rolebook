@@ -34,6 +34,7 @@ or the city. If one kind of person can't be found, move to the next kind. Don't 
 - Make each one different and specific to that person. Say who the writer is, name the role, and ask one easy question.
   Don't ask for a job or a referral. Claim nothing about the writer that isn't in the notes above, and don't claim to
   know anything about the person that the result didn't show.
+- The notes can hold private worries and dislikes. Use them to choose what to ask, but never reveal or hint at them.
 - Don't guess whether someone is a man or a woman. Use their name, or "they".
 - Tone: {{tone}}
 

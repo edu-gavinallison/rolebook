@@ -35,3 +35,12 @@ console.log(JSON.stringify({ result: '\`\`\`json\\n' + JSON.stringify(answer) + 
   assert.match(letterHtml(kit!.resume, kit!.coverLetter!, 'a4'), /<p>Sam Example<\/p>/);
   assert.equal(all('SELECT cost_usd FROM runs').length, 4, 'a draft and a review, twice');
 });
+
+test('a call that is stopped still counts toward the daily limit', { skip: process.platform === 'win32' }, async () => {
+  const { config } = await import('../server/config.ts');
+  fs.writeFileSync(config.claudeBin, `#!${process.execPath}\nsetTimeout(() => {}, 10_000);\n`, { mode: 0o755 });
+  const { ask } = await import('../server/ai/claude.ts');
+  const { get } = await import('../server/db.ts');
+  await assert.rejects(ask({ kind: 'rank', model: 'x', prompt: 'x', maxCostUsd: 1, timeoutMs: 300 }), /took longer/);
+  assert.equal(get(`SELECT cost_usd FROM runs WHERE kind = 'rank'`).cost_usd, 0.1);
+});

@@ -97,6 +97,19 @@ test('it gives up after a few failures and leaves the other roles for next time'
   run(`DELETE FROM jobs WHERE company LIKE 'Broken%'`);
 });
 
+test('a role that failed gets another try on a later day, but not forever', async () => {
+  run(`UPDATE jobs SET score = NULL WHERE stage = 'new'`);
+  const add = (company: string, foundDaysAgo: number, triedHoursAgo: number) => {
+    const { lastInsertRowid } = run(`INSERT INTO jobs(company, title, url, score, source, posting_text, created_at) VALUES(?, 'Coordinator', 'https://example.com/x', 99, 'search', 'Too short to use', datetime('now', ?))`, company, `-${foundDaysAgo} days`);
+    run(`INSERT INTO kits(job_id, status, error, updated_at) VALUES(?, 'failed', 'first try', datetime('now', ?))`, lastInsertRowid, `-${triedHoursAgo} hours`);
+    return () => get('SELECT error FROM kits WHERE job_id = ?', lastInsertRowid).error !== 'first try';
+  };
+  const [yesterday, today, old] = [add('Retry A (demo)', 1, 24), add('Retry B (demo)', 1, 1), add('Retry C (demo)', 9, 24)];
+  await runAutopilot();
+  assert.deepEqual([yesterday(), today(), old()], [true, false, false]);
+  run(`DELETE FROM jobs WHERE company LIKE 'Retry%'`);
+});
+
 test('what Claude cost is added up by purpose and by day', () => {
   const { purposes, days } = usage();
   assert.equal(days.length, 7);
