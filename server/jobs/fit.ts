@@ -7,19 +7,23 @@ const has = (text: string, phrases: string[]) => phrases.some((p) => plainText(p
 
 // ── Level ──
 
-const SENIOR = /\b(senior|sr|staff|principal|lead|leader|manager|mgr|director|head of|head|vp|svp|evp|vice president|president|chief|c[eftom]o|architect|expert|fellow|partner|distinguished|supervisor|superintendent|controller|counsel|attorney|physician|surgeon|general manager|iii|iv|l[4-9]|e[4-9]|level [3-9]|[3-9])\b/i;
+const SENIOR = /\b(senior|sr|staff|principal|lead|leader|manager|mgr|director|head of|head|vp|svp|evp|vice president|president|chief|c[eftom]o|architect|expert|fellow|distinguished|supervisor|superintendent|controller|counsel|attorney|physician|surgeon|general manager|iii|iv|l[4-9]|e[4-9]|(level|tier|grade) [3-9])\b/i;
+/** "Analyst 3" and "Partner, Tax" name a level. "24/7 Support" and "Partner Success Associate" don't. */
+const SENIOR_AT_THE_END = /(?<![\d/.-])\b(partner|[3-9])\s*(?:$|[,(|]|[-–—]\s)/i;
+const STARTING = /\b(new[ -]?grad(uate)?|(recent|university) grad(uate)?|entry[ -]level|trainee)\b|[,(|–—-]\s*early[ -]careers?\s*(?:$|[,()|])|^early[ -]career (?!recruit|talent|program)/i;
 /** Titles that hold a senior-sounding word but aren't senior jobs. */
 const NOT_SENIOR = /\b(lead generation|staff accountant|staff writer|staff assistant|staff nurse|chief of staff's assistant|assistant (store |restaurant |general |property |project |program |account |office |marketing )?manager|junior [\w ]*manager|associate (product|project|program|account|marketing|brand|community|property|case|customer success) manager|(to|for) (the )?(\w+ ){0,3}(director|president|manager|ceo|coo|cfo|partner|head)|executive assistant|administrative assistant|case manager|community manager|social media manager|manager in training)\b/gi;
 const STUDENT = /\b(intern|interns|internship|internships|co-?op|working student|werkstudent|summer analyst|summer associate)\b/i;
 
 export function seniorTitle(title: string): boolean {
   if (/\b(senior|sr|principal)\b/i.test(title)) return true;
-  return SENIOR.test(title.replace(NOT_SENIOR, ' ')) && !/\b(new[ -]?grad(uate)?|entry[ -]level|trainee)\b/i.test(title);
+  const rest = title.replace(NOT_SENIOR, ' ');
+  return (SENIOR.test(rest) || SENIOR_AT_THE_END.test(rest)) && !STARTING.test(title);
 }
 
 const WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const N = `(\\d{1,2}|${Object.keys(WORDS).join('|')})`;
-const YEARS = new RegExp(`\\b${N}(?:\\s*\\(\\d{1,2}\\))?\\s*(?:\\+|plus)?\\s*(?:(?:-|–|—|to|or)\\s*${N}\\s*\\+?\\s*)?(?:or more\\s*)?(?:years?|yrs?)\\b`, 'gi');
+const YEARS = new RegExp(`\\b${N}(?:\\s*\\(\\d{1,2}\\))?\\s*(?:\\+|plus)?\\s*(?:(?:-|–|—|to|or)\\s*${N}\\s*\\+?\\s*)?(?:or more\\s*)?(?:years?|yrs?)\\b(?!\\s+(?:of age|old|or older))`, 'gi');
 
 /** The fewest years of experience a posting insists on. 0 when it doesn't say. Wishes ("preferred", "a plus") don't count. */
 export function yearsRequired(posting: string): number {
@@ -81,20 +85,27 @@ const abroad = (s: string) => {
 const isCanada = (s: string) => /,\s*(ON|BC|QC|AB|MB|SK|NS|NB)\b/.test(s);
 const inUsa = (s: string) => !isCanada(s) && (USA.test(s) || ((states(s).length > 0 || US_CITIES.some((c) => tidy(s).includes(` ${c} `))) && !abroad(s).some((p) => /canada|toronto|montreal|india|uk|united kingdom/.test(p))));
 
+/** Country codes that can't be mistaken for a US state. */
+const CODES = /\b(AU|AUS|NZ|GB|GBR|IE|IRL|FR|FRA|ES|ESP|DEU|PL|POL|BR|BRA|MX|MEX|SG|SGP|JP|JPN|PH|PHL|NL|NLD|IND|ZA|HK|KR)\b/;
+
 /** Is a place on your list? One posting can name several, so any of them will do. */
 export function wantedPlace(location: string | null, remote: boolean, wanted: string[]): boolean {
   if (!wanted.length || (!location && !remote)) return true;
   const wantsRemote = wanted.some((w) => /\bremote\b/i.test(w));
   const wantsUsa = wanted.some((w) => !/\bremote\b/i.test(w) && USA.test(w) && !w.includes(','));
-  return (location ?? '').split(/[;|\n•]|\s\/\s|\bor\b/).some((part) => {
+  const placeIn = (part: string) => part.replace(REMOTE, ' ').replace(NO_PLACE, ' ');
+  const parts = (location ?? '').split(/[;|\n•]|\s\/\s|\bor\b/);
+  const named = parts.some((part) => plainText(placeIn(part)));
+  return parts.some((part) => {
     const isRemote = remote || new RegExp(REMOTE.source, 'i').test(part);
-    const place = part.replace(REMOTE, ' ').replace(NO_PLACE, ' ');
-    if (!plainText(place)) return !isRemote || wantsRemote || wantsUsa;
+    const place = placeIn(part);
+    // "Warsaw | Hybrid": the second half says how, not where, so the first half decides.
+    if (!plainText(place)) return isRemote ? wantsRemote || wantsUsa : !named;
     if (wanted.some((w) => samePlace(place, w))) return true;
     if (wantsUsa && inUsa(place)) return true;
     if (!isRemote || !wantsRemote) return false;
     // A remote job tied to another country isn't open to you, unless that country is on your list.
-    return !isCanada(place) && abroad(place).length === 0;
+    return !isCanada(place) && abroad(place).length === 0 && (inUsa(place) || !CODES.test(place));
   });
 }
 
