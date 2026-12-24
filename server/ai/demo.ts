@@ -10,7 +10,7 @@ export async function demoAnswer(a: Ask): Promise<unknown> {
   const x = a.about ?? {};
   if (a.kind === 'plan') return { angles: ['Hospitals and health systems', 'Banks and local government'].map((name) => ({ name, brief: `Coordinator openings at ${name.toLowerCase()}`, queries: [`${name} logistics coordinator entry level`] })) };
   if (a.kind === 'search') return { rows: DEMO_SEARCH_ROWS.filter((r) => r.angle === x.angle.name) };
-  if (a.kind === 'rank') return { keep: x.rows.map((r: any, i: number) => ({ i, rank: i + 1, fit: DEMO_SEARCH_ROWS.find((d) => d.title === r.title)?.fit ?? 'A close match for your level and the kind of work you want.' })) };
+  if (a.kind === 'rank') return { roles: x.rows.map((r: any, i: number) => ({ i, score: 88 - i * 4, fit: DEMO_SEARCH_ROWS.find((d) => d.title === r.title)?.fit ?? 'A close match for your level and the kind of work you want.' })) };
   if (a.kind === 'resume') {
     // The first draft overstates one line on purpose. The second one fixes it.
     const rewrites = x.round === 1 ? { ...DEMO_REWRITES.good, ...DEMO_REWRITES.overstated } : DEMO_REWRITES.good;
@@ -28,6 +28,7 @@ export async function demoAnswer(a: Ask): Promise<unknown> {
   const person = (name: string, role: string, why: string, ask: string) => ({
     name, title: role, url: `https://example.com/people/${name.toLowerCase().replace(' ', '-')}`, why,
     note: `Hi ${name.split(' ')[0]}, I finished an economics degree this year and I'm looking at the ${title} role at ${company}. ${ask}`,
+    subject: `Question about the ${title} role`,
     email: `Hi ${name.split(' ')[0]},\n\nI finished an economics degree this year, and I'm looking at the ${title} role at ${company}. ${ask}\n\nThanks for reading,\nAlex`,
   });
   return {

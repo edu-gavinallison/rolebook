@@ -12,6 +12,8 @@ export interface Opening {
   location: string | null;
   posted_at: string | null;
   remote: boolean;
+  /** The posting itself, when the list includes it. */
+  text: string | null;
 }
 
 /** Which board a careers or posting link belongs to. Null when it isn't one we can read. */
@@ -52,27 +54,43 @@ export const getJson: GetJson = async (url) => {
 
 const place = (...parts: unknown[]) => text(parts.filter(Boolean).join(', '));
 
+/** The provider said "too many requests". Rolebook then leaves that provider alone until the next run. */
+export class SlowDown extends Error {}
+
+/** How gently each provider is read: lists at a time, and the pause after each one. Greenhouse limits visitors the most. */
+export const PACE: Record<System, { width: number; pauseMs: number }> = {
+  greenhouse: { width: 1, pauseMs: 1000 },
+  lever: { width: 1, pauseMs: 1000 },
+  ashby: { width: 3, pauseMs: 300 },
+  workable: { width: 1, pauseMs: 1000 },
+};
+
+/** Lever keeps the requirements in separate lists beside the description. */
+const leverText = (x: any) => [x.descriptionPlain, ...(Array.isArray(x.lists) ? x.lists : []).map((l: any) => `${l?.text ?? ''}\n${String(l?.content ?? '').replace(/<li>/g, '\n• ').replace(/<[^<>]{0,200}>/g, ' ')}`), x.additionalPlain].filter(Boolean).join('\n\n');
+
 /** Every opening on one board. */
 export async function readBoard(system: System, board: string, get: GetJson = getJson): Promise<Opening[]> {
   const id = encodeURIComponent(bare(board));
   const load = async (url: string) => {
     const r = await get(url);
     if (r.status === 404) throw new Error('board not found; check the careers link');
+    if (r.status === 429) throw new SlowDown();
     if (r.status !== 200) throw new Error(`the board answered HTTP ${r.status}`);
     return r.json;
   };
-  const rows: { title: unknown; url: unknown; location: string | null; posted: unknown; remote: boolean }[] = [];
+  const rows: { title: unknown; url: unknown; location: string | null; posted: unknown; remote: boolean; text?: () => string }[] = [];
   const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
   if (system === 'greenhouse') {
     for (const x of list((await load(`https://boards-api${eu(board)}.greenhouse.io/v1/boards/${id}/jobs`)).jobs))
       rows.push({ title: x.title, url: x.absolute_url, location: text(x.location?.name), posted: x.first_published ?? x.updated_at, remote: false });
   } else if (system === 'lever') {
     for (const x of list(await load(`https://api${eu(board)}.lever.co/v0/postings/${id}?mode=json`)))
-      rows.push({ title: x.text, url: x.hostedUrl, location: text(x.categories?.location), posted: x.createdAt ? new Date(x.createdAt).toISOString() : null, remote: x.workplaceType === 'remote' });
+      rows.push({ title: x.text, url: x.hostedUrl, location: text(x.categories?.location), posted: x.createdAt ? new Date(x.createdAt).toISOString() : null, remote: x.workplaceType === 'remote', text: () => leverText(x) });
   } else if (system === 'ashby') {
     // Unlisted Ashby jobs are meant to be reached by direct link only, so they are skipped.
     for (const x of list((await load(`https://api.ashbyhq.com/posting-api/job-board/${id}`)).jobs).filter((x) => x.isListed !== false))
-      rows.push({ title: x.title, url: x.jobUrl, location: text(x.location), posted: x.publishedAt, remote: Boolean(x.isRemote) });
+      // isRemote is also true for hybrid jobs, so the workplace type comes first.
+      rows.push({ title: x.title, url: x.jobUrl, location: text(x.location), posted: x.publishedAt, remote: x.workplaceType ? x.workplaceType === 'Remote' : Boolean(x.isRemote), text: () => String(x.descriptionPlain ?? '') });
   } else {
     for (const x of list((await load(`https://apply.workable.com/api/v1/widget/accounts/${id}`)).jobs))
       rows.push({ title: x.title, url: x.url, location: place(x.city, x.state, x.country), posted: x.published_on ?? x.created_at, remote: Boolean(x.telecommuting) });
@@ -80,7 +98,7 @@ export async function readBoard(system: System, board: string, get: GetJson = ge
   return rows.flatMap((r) => {
     const title = text(r.title);
     const url = webUrl(r.url);
-    return title && url ? [{ title, url, location: r.location, posted_at: isoDate(r.posted), remote: r.remote }] : [];
+    return title && url ? [{ title, url, location: r.location, posted_at: isoDate(r.posted), remote: r.remote, get text() { return r.text?.() || null; } }] : [];
   });
 }
 

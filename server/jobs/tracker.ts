@@ -1,16 +1,17 @@
 // The board: roles and the people tied to them.
 import { all, get, run, log } from '../db.ts';
-import { sameJob, webUrl, type JobRow } from './format.ts';
+import { plainUrl, sameJob, webUrl, type JobRow } from './format.ts';
 
 export const STAGES = ['new', 'to_apply', 'applied', 'interviewing', 'offer', 'rejected', 'passed', 'closed'] as const;
 export type Stage = (typeof STAGES)[number];
+const STAGE_NAMES: Record<Stage, string> = { new: 'New', to_apply: 'To apply', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer', rejected: 'Not selected', passed: 'Passed on', closed: 'Closed' };
 export const CONTACT_STATUSES = ['to_contact', 'contacted', 'replied', 'not_now'] as const;
 
 export interface Job extends Omit<JobRow, 'url'> {
   id: number;
   url: string | null;
   stage: Stage;
-  rank: number | null;
+  score: number | null;
   fit: string | null;
   source: string;
   live_status: 'live' | 'closed' | 'unverified' | null;
@@ -28,12 +29,12 @@ export const jobById = (id: number) => get<Job>('SELECT * FROM jobs WHERE id = ?
 
 /** Everything on the board. Postings can be long, so the list only says whether one is saved. */
 export const listJobs = () =>
-  all(`SELECT id, company, title, stage, url, location, work_mode, salary, posted_at, rank, fit, source, live_status, live_note,
-         live_checked_at, applied_on, next_step, next_date, created_at, updated_at, posting_text IS NOT NULL AS has_posting,
+  all(`SELECT id, company, title, stage, url, location, work_mode, salary, posted_at, score, fit, source, live_status, live_note,
+         live_checked_at, applied_on, next_step, next_date, people_looked_at, created_at, updated_at, posting_text IS NOT NULL AS has_posting,
          (SELECT status FROM kits WHERE job_id = jobs.id) AS kit_status
-       FROM jobs ORDER BY rank IS NULL, rank, created_at DESC, id DESC`);
+       FROM jobs ORDER BY score IS NULL, score DESC, created_at DESC, id DESC`);
 
-export type NewJob = Omit<JobRow, 'url'> & { url: string | null; rank?: number | null; fit?: string | null; posting_text?: string | null; live_status?: string | null; live_note?: string | null };
+export type NewJob = Omit<JobRow, 'url'> & { url: string | null; posting_text?: string | null; live_status?: string | null; live_note?: string | null };
 
 /** Add postings the board doesn't have yet. One that had closed and is open again comes back as new. */
 export function addJobs(rows: NewJob[], source: string): { ids: number[]; known: number } {
@@ -53,9 +54,9 @@ export function addJobs(rows: NewJob[], source: string): { ids: number[]; known:
       continue;
     }
     const res = run(
-      `INSERT INTO jobs(company, title, url, location, work_mode, salary, posted_at, rank, fit, source, posting_text, live_status, live_note, live_checked_at)
-       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END)`,
-      r.company, r.title, r.url, r.location, r.work_mode, r.salary, r.posted_at, r.rank ?? null, r.fit ?? null, source, r.posting_text ?? null, r.live_status ?? null, r.live_note ?? null, r.live_status ?? null,
+      `INSERT INTO jobs(company, title, url, location, work_mode, salary, posted_at, source, posting_text, live_status, live_note, live_checked_at)
+       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END)`,
+      r.company, r.title, r.url, r.location, r.work_mode, r.salary, r.posted_at, source, r.posting_text ?? null, r.live_status ?? null, r.live_note ?? null, r.live_status ?? null,
     );
     const id = Number(res.lastInsertRowid);
     existing.push({ ...r, id, stage: 'new' } as unknown as Job);
@@ -84,10 +85,19 @@ export function updateJob(id: number, body: Record<string, unknown>) {
   if (body.stage === 'applied' && !job.applied_on && !('applied_on' in body)) set.push(['applied_on', new Date().toLocaleDateString('en-CA')]);
   if (!set.length) return;
   run(`UPDATE jobs SET ${set.map(([k]) => `${k} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`, ...set.map(([, v]) => v), id);
-  if (body.stage && body.stage !== job.stage) log('app', `${job.company}: moved to ${String(body.stage).replace('_', ' ')}`);
+  if (body.stage && body.stage !== job.stage) log('app', `${job.company}: moved to ${STAGE_NAMES[body.stage as Stage]}`);
 }
 
-export const deleteJob = (id: number) => void run('DELETE FROM jobs WHERE id = ?', id);
+/** Remember an opening that was left out, so it isn't read, paid for or offered again. */
+export const skip = (job: { company: string; title: string; url: string | null }, reason: string) =>
+  void (job.url && run('INSERT INTO skipped(url, company, title, reason) VALUES(?, ?, ?, ?) ON CONFLICT(url) DO UPDATE SET reason = excluded.reason', plainUrl(job.url), job.company, job.title, reason.slice(0, 500)));
+export const wasSkipped = (url: string | null) => Boolean(url && get('SELECT 1 FROM skipped WHERE url = ?', plainUrl(url)));
+
+export function deleteJob(id: number) {
+  const job = jobById(id);
+  if (job && job.source !== 'you') skip(job, 'You deleted it');
+  run('DELETE FROM jobs WHERE id = ?', id);
+}
 
 export const listContacts = () => all('SELECT * FROM contacts ORDER BY created_at DESC, id DESC');
 

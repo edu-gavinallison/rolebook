@@ -56,7 +56,7 @@ test('details left over from the example person are named', async () => {
   for (const name of ['settings.jsonc', 'about.md', 'resume.md']) // Only the name was changed.
     fs.writeFileSync(path.join(config.profileDir, name), fs.readFileSync(path.join(config.exampleDir, name), 'utf8').replaceAll('Alex Rivera', 'Pat Tester'));
   const said = loadProfile().problems.join('\n');
-  for (const part of ['search.locations', 'filter.titleHasAny', 'outreach.school', 'about.md still has', 'resume.md still has']) assert.ok(said.includes(part), part);
+  for (const part of ['search.locations', 'search.roles', 'outreach.school', 'about.md still has', 'resume.md still has']) assert.ok(said.includes(part), part);
   await writeProfile();
 });
 

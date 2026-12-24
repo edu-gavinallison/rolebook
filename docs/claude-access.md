@@ -32,25 +32,27 @@ your Rolebook.
 
 ## What it costs
 
-The Setup screen shows your calls over the last 30 days and what they'd cost at API prices. Cost depends on your models,
-the number of helpers and how much there is to read.
+Rolebook uses Claude by itself: after each daily check, and once a week for the web search. Turn either off with
+`autopilot.enabled` and `search.weekly.enabled`. The Setup screen shows your calls over the last 30 days and what they'd cost
+at API prices, and Today shows the day's total.
 
-What our own small tests cost, in December 2026:
+What our own small tests cost with the default models, in December 2026:
 
-| Step | Models | Cost |
-|---|---|---|
-| Search with 2 helpers | The default models | $0.19 |
-| Search with 2 helpers, 3 web searches each | `haiku` for all of it | $0.10 |
-| One tailored résumé with its review | `sonnet`, the default | $0.07 to $0.08 |
-| Outreach for one role | `haiku`; the default is `sonnet` | $0.05 |
+| Step | Cost |
+|---|---|
+| Ranking 25 new roles | $0.09 |
+| One tailored résumé with its review | $0.06 to $0.08 |
+| Finding people and drafting messages for one role | $0.21 |
+| Web search with 2 helpers | $0.19 |
 
-These are a few runs, not a promise. Prices and models change, so watch the total on the Setup screen, and start small:
+These are a few runs, not a promise. Prices and models change, so watch the total. To spend less:
 
-- Keep `search.helpers` at 2, the starting value, for the first search.
-- Leave the weekly search off until you've seen what one costs.
-- `maxCostPerCallUsd` stops any single call that runs away. It isn't a total: one search makes a call per helper, plus two.
+- Lower `autopilot.rolesPerDay`, or set `autopilot.findPeople` to `false`.
+- Lower `autopilot.maxCostPerDayUsd`. Automatic work starts nothing new past it. Buttons you press still work.
+- Keep `search.helpers` at 2, the starting value.
+- `maxCostPerCallUsd` stops any single call that runs away.
 
-The daily company check, the live check and the board never use Claude.
+The company check, the live check and the board never use Claude.
 
 ## What the AI is allowed to do
 

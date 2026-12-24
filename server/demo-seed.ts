@@ -1,6 +1,7 @@
 // Fills the demo's board as if Alex Rivera (made up) had been searching for a month.
 import { run } from './db.ts';
 import { DEMO_REWRITES } from './demo-data.ts';
+import { demoPosting } from './demo-posting.ts';
 import { resumeLines, withChanges } from './resume/parse.ts';
 import { checkDraft, type Kit } from './resume/kit.ts';
 import { loadProfile } from './settings.ts';
@@ -13,35 +14,15 @@ const stamp = (daysAgo: number, hour = 12) => {
   return (d > new Date() ? new Date() : d).toISOString().slice(0, 19).replace('T', ' ');
 };
 
-const posting = (company: string, title: string, place: string) => `${title}
-${company}, ${place}
-
-About the job
-You will work with teams across the company to find out why everyday tasks take too long, write down how the work is really done, and help put a better way in place. This is an entry-level role, with training in your first three months.
-
-What you'll do
-• Talk to the people who do the work, and map each step
-• Keep reports in Excel and pull data with SQL
-• Write short guides that people can follow without help
-• Check that a change worked, and say so when it didn't
-
-What we're looking for
-• A degree in any subject
-• Clear writing, and comfort with asking questions
-• Some experience with spreadsheets or SQL
-• Two references
-
-Please attach an unofficial transcript. This posting was made up for the Rolebook demo.`;
-
 type Seed = [company: string, title: string, place: string, stage: string, daysAgo: number, extra?: Record<string, string | number>];
 const JOBS: Seed[] = [
-  ['Harborline Freight', 'Logistics Coordinator', 'Columbus, OH', 'new', 0, { rank: 1, salary: '$62,000–$70,000', fit: 'Finding out why shipments run late is the core of this job, close to the delivery tracker you built. They train new graduates.' }],
-  ['Brightpath Clinics', 'Training Coordinator', 'Remote (US)', 'new', 0, { rank: 2, salary: '$60,000', fit: 'You would teach clinics a new system, close to your guides and volunteer training. About 20% travel.' }],
-  ['Cobalt Ridge', 'Program Coordinator, New Graduate', 'Chicago, IL', 'new', 1, { rank: 3, salary: '$68,000–$74,000', fit: 'They run a training year for new graduates. They mention Salesforce, which you have not used yet.' }],
-  ['Parcelwise', 'Junior Logistics Coordinator', 'Chicago, IL', 'new', 1, { rank: 4, fit: 'Good match for your Excel and SQL work. The posting gives no pay.' }],
-  ['Fernway Foods', 'Supply Coordinator', 'Columbus, OH', 'new', 2, { rank: 5, salary: '$59,000', fit: 'The delivery tracker you built is very close to what they need. On site four days a week.' }],
-  ['Quillstone Insurance', 'Claims Coordinator', 'Columbus, OH', 'to_apply', 3, { rank: 6, next_step: 'Ask for a transcript', next_date: date(1), salary: '$63,500' }],
-  ['Lumenly', 'Training Coordinator', 'Remote (US)', 'to_apply', 4, { rank: 7, next_step: 'Read the résumé once more, then apply', next_date: date(0) }],
+  ['Harborline Freight', 'Logistics Coordinator', 'Columbus, OH', 'new', 0, { score: 96, salary: '$62,000–$70,000', fit: 'Finding out why shipments run late is the core of this job, close to the delivery tracker you built. They train new graduates.' }],
+  ['Brightpath Clinics', 'Training Coordinator', 'Remote (US)', 'new', 0, { score: 91, salary: '$60,000', fit: 'You would teach clinics a new system, close to your guides and volunteer training. About 20% travel.' }],
+  ['Cobalt Ridge', 'Program Coordinator, New Graduate', 'Chicago, IL', 'new', 1, { score: 87, salary: '$68,000–$74,000', fit: 'They run a training year for new graduates. They mention Salesforce, which you have not used yet.' }],
+  ['Parcelwise', 'Junior Logistics Coordinator', 'Chicago, IL', 'new', 1, { score: 83, fit: 'Good match for your Excel and SQL work. The posting gives no pay.' }],
+  ['Fernway Foods', 'Supply Coordinator', 'Columbus, OH', 'new', 2, { score: 80, salary: '$59,000', fit: 'The delivery tracker you built is very close to what they need. On site four days a week.' }],
+  ['Quillstone Insurance', 'Claims Coordinator', 'Columbus, OH', 'to_apply', 3, { score: 85, next_step: 'Ask for a transcript', next_date: date(1), salary: '$63,500' }],
+  ['Lumenly', 'Training Coordinator', 'Remote (US)', 'to_apply', 4, { score: 78, next_step: 'Read the résumé once more, then apply', next_date: date(0) }],
   ['Tidewater Credit Union', 'Program Coordinator I', 'Chicago, IL', 'applied', 9, { applied_on: date(-6), next_step: 'Follow up if there is no answer', next_date: date(2) }],
   ['Orchard Labs', 'Logistics Assistant', 'Remote (US)', 'applied', 12, { applied_on: date(-10) }],
   ['Meridian Works', 'Coordinator, Rotation Program', 'Chicago, IL', 'applied', 15, { applied_on: date(-13) }],
@@ -56,7 +37,7 @@ export function fillSampleBoard() {
   JOBS.forEach(([company, title, location, stage, daysAgo, extra = {}], i) => {
     const values = {
       company: `${company} (demo)`, title, location, stage, source: i % 3 === 2 ? 'company-check' : 'search', work_mode: location.startsWith('Remote') ? 'remote' : 'hybrid',
-      url: `https://example.com/jobs/${company.toLowerCase().replace(/[^a-z]+/g, '-')}`, posted_at: date(-daysAgo - 1), posting_text: posting(company, title, location),
+      url: `https://example.com/jobs/${company.toLowerCase().replace(/[^a-z]+/g, '-')}`, posted_at: date(-daysAgo - 1), posting_text: demoPosting(company, title, location),
       live_status: stage === 'closed' ? 'closed' : 'live', live_note: stage === 'closed' ? 'The page is gone' : 'Open (demo)', live_checked_at: stamp(0, 6), created_at: stamp(daysAgo, 7), ...extra,
     };
     run(`INSERT INTO jobs(${Object.keys(values).join(', ')}) VALUES(${Object.keys(values).map(() => '?').join(', ')})`, ...Object.values(values));
@@ -92,9 +73,9 @@ export function fillSampleBoard() {
   }
 
   const events: [string, string, number, number][] = [
-    ['outreach', 'Lumenly (demo): found 2 people and drafted notes', 1, 9],
-    ['search', 'Searched 2 angles: 17 postings found, 6 skipped (repeats, lists, or too old), 4 already closed, 5 added to your board', 0, 5],
-    ['search', 'Read 5 company job boards: 2 new roles', 0, 6],
+    ['outreach', 'Lumenly (demo): found 2 people and drafted messages', 1, 9],
+    ['search', 'Searched 2 angles: 17 postings found, 6 skipped (repeats, lists, too old, or seen before), 4 already closed, 2 not a fit, 5 added to your board', 0, 5],
+    ['search', 'Read 201 openings at 5 companies: 2 new roles for you, 3 needed more experience', 0, 6],
     ['review', 'Harborline Freight (demo): sent back 1 line', 0, 7],
     ['resume', 'Harborline Freight (demo): résumé ready, 6 lines tailored', 0, 8],
   ];

@@ -23,10 +23,10 @@ CREATE TABLE IF NOT EXISTS jobs (
   title TEXT NOT NULL,
   stage TEXT NOT NULL DEFAULT 'new',      -- see STAGES in jobs/tracker.ts
   url TEXT, location TEXT, work_mode TEXT, salary TEXT, posted_at TEXT,
-  rank INTEGER, fit TEXT,                 -- set by the search: 1 is the best match
+  score INTEGER, fit TEXT,                -- set by the ranking step: 0 to 100, and why
   source TEXT NOT NULL DEFAULT 'you',     -- search | company-check | you
   live_status TEXT, live_note TEXT, live_checked_at TEXT,   -- live | closed | unverified
-  posting_text TEXT,
+  posting_text TEXT, people_looked_at TEXT,
   applied_on TEXT, next_step TEXT, next_date TEXT, notes TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS contacts (
   id INTEGER PRIMARY KEY,
   job_id INTEGER REFERENCES jobs(id) ON DELETE SET NULL,
   name TEXT NOT NULL, title TEXT, company TEXT, url TEXT,
-  why TEXT, note TEXT, email_draft TEXT,
+  why TEXT, note TEXT, email_subject TEXT, email_draft TEXT,
   status TEXT NOT NULL DEFAULT 'to_contact',  -- to_contact | contacted | replied | not_now
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -56,6 +56,13 @@ CREATE TABLE IF NOT EXISTS companies (
   careers_url TEXT, system TEXT, board TEXT,
   last_match_at TEXT, last_checked_at TEXT, last_result TEXT,
   open_total INTEGER, open_matching INTEGER,
+  hidden INTEGER NOT NULL DEFAULT 0,      -- you removed it, so the starter list won't bring it back
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS skipped (       -- openings that were looked at and left out, so they aren't read again
+  url TEXT PRIMARY KEY,
+  company TEXT NOT NULL, title TEXT NOT NULL, reason TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

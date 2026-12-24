@@ -142,8 +142,11 @@ const working = (key) => state.work.some((w) => w.key === key);
 const head = (title, sub, ...actions) => h('div', { class: 'head' }, h('div', {}, h('h1', { tabIndex: -1 }, title), sub && h('p', {}, sub)), actions.length > 0 && h('div', { class: 'row' }, actions));
 const card = (title, ...body) => h('section', { class: 'card' }, title && h('h2', {}, title), body);
 const roleLink = (j) => h('a', { href: `#/role/${j.id}` }, j.title);
+/** How well a role fits, from 0 to 100. A dash means it hasn't been ranked. */
+const fitScore = (j) => h('span', { class: 'rank', role: 'img', 'aria-label': j.score == null ? 'Not ranked yet' : `Fit: ${j.score} out of 100`, title: j.score == null ? 'Not ranked yet' : `Fit: ${j.score} out of 100` }, String(j.score ?? '–'));
 const meta = (j) => [j.location, j.salary].filter(Boolean).join(' · ');
-const searchButton = () => h('button', { class: 'primary', disabled: working('search'), onclick: () => act(() => call('search', 'POST'), 'Search started. It takes a few minutes.').then(poll) }, 'Search now');
+const searchButton = () => h('button', { disabled: working('search'), onclick: () => act(() => call('search', 'POST'), 'Searching the web. It takes a few minutes.').then(poll) }, 'Search the web');
+const everythingButton = () => h('button', { class: 'primary', disabled: working('company-check') || working('autopilot'), onclick: () => act(() => call('everything', 'POST'), 'Finding new jobs, then preparing the best ones. You can leave this page.').then(poll) }, 'Find and prepare jobs');
 const checkButton = () => h('button', { disabled: working('company-check'), onclick: () => act(() => call('company-check', 'POST'), 'Checking company job boards.').then(poll) }, 'Check companies');
 
 function setupNotice() {
@@ -186,6 +189,15 @@ async function copy(text) {
 
 // ───────── Today ─────────
 
+/** What Rolebook will do without being asked. */
+function routine() {
+  const { companyCheck: c, autopilot: a, spentToday } = state.schedule;
+  if (!c.enabled) return 'The daily check is off. Press "Find and prepare jobs" whenever you like.';
+  const check = `Each day at ${c.time}: check ${state.companyCount ? state.companyCount.toLocaleString() : 'the'} companies`;
+  if (!a.enabled || !a.rolesPerDay) return `${check} for new roles.`;
+  return `${check}, then prepare the best ${a.rolesPerDay === 1 ? 'role' : `${a.rolesPerDay} roles`}. AI use today: $${spentToday.toFixed(2)} of $${a.maxCostPerDayUsd.toFixed(2)}.`;
+}
+
 function todayScreen() {
   const { jobs, contacts, events } = state;
   const active = jobs.filter((j) => j.stage in STAGES);
@@ -196,20 +208,20 @@ function todayScreen() {
   const todo = [
     ...due.map((j) => h('li', { class: 'todo' }, h('div', {}, h('a', { href: `#/role/${j.id}` }, j.next_step), h('p', { class: 'quiet small' }, `${j.title}, ${j.company}`)), h('span', { class: dayDiff(j.next_date) <= 0 ? 'warn' : 'quiet' }, nearDay(j.next_date)))),
     ...ready.map((j) => h('li', { class: 'todo' }, h('div', {}, h('a', { href: `#/role/${j.id}` }, 'Read your tailored résumé, then apply'), h('p', { class: 'quiet small' }, `${j.title}, ${j.company}`)))),
-    people.length > 0 && h('li', { class: 'todo' }, h('div', {}, h('a', { href: '#/people' }, `Send ${count(people.length, 'drafted note')}`), h('p', { class: 'quiet small' }, people.slice(0, 3).map((p) => p.name).join(', ')))),
+    people.length > 0 && h('li', { class: 'todo' }, h('div', {}, h('a', { href: '#/people' }, `Send ${count(people.length, 'drafted message')}`), h('p', { class: 'quiet small' }, people.slice(0, 3).map((p) => p.name).join(', ')))),
   ].filter(Boolean);
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const { weekly } = state.schedule;
   return [
-    head(`${hello}${state.name ? `, ${state.name.split(' ')[0]}` : ''}`, weekly.enabled ? `The next search runs ${weekly.day} at ${weekly.time}.` : 'The weekly search is off. Search whenever you like.', checkButton(), searchButton()),
+    head(`${hello}${state.name ? `, ${state.name.split(' ')[0]}` : ''}`, routine(), searchButton(), everythingButton()),
     setupNotice(),
     h('ul', { class: 'card stages', 'aria-label': 'Roles by stage' }, Object.entries(STAGES).map(([key, label]) => h('li', {}, h('a', { href: `#/board/${key}` }, h('b', {}, String(jobs.filter((j) => j.stage === key).length)), label)))),
     h('div', { class: 'split' },
       h('div', { class: 'stack' },
         card('Best new matches', fresh.length
-          ? h('ul', { class: 'list' }, fresh.map((j, i) => h('li', { class: 'role' }, h('span', { class: 'rank' }, String(i + 1)), h('div', {}, roleLink(j), h('p', { class: 'quiet' }, [j.company, meta(j)].filter(Boolean).join(' · ')), j.fit && h('p', { class: 'fit' }, j.fit)), j.kit_status === 'ready' ? h('span', { class: 'good small' }, 'Résumé ready') : h('span'))))
-          : h('div', { class: 'empty' }, h('p', {}, 'No new roles yet. Run a search, or add one you\'ve found.'), h('div', { class: 'row' }, h('button', { onclick: addRole }, 'Add a role'))))),
+          ? h('ul', { class: 'list' }, fresh.map((j) => h('li', { class: 'role' }, fitScore(j), h('div', {}, roleLink(j), h('p', { class: 'quiet' }, [j.company, meta(j)].filter(Boolean).join(' · ')), j.fit && h('p', { class: 'fit' }, j.fit)), j.kit_status === 'ready' ? h('span', { class: 'good small' }, 'Résumé ready') : h('span'))))
+          : h('div', { class: 'empty' }, h('p', {}, 'No new roles yet. Press "Find and prepare jobs", or add one you\'ve found.'), h('div', { class: 'row' }, h('button', { onclick: addRole }, 'Add a role'))))),
       h('div', { class: 'stack' },
         card('Waiting on you', todo.length ? h('ul', { class: 'list' }, todo) : h('p', { class: 'quiet' }, 'Nothing right now.')),
         card('Recent activity', events.length ? h('ul', { class: 'list activity' }, events.slice(0, 6).map(eventRow)) : h('p', { class: 'quiet' }, 'What Rolebook does will show up here.')))),
@@ -220,6 +232,9 @@ const eventRow = (e) => h('li', { class: `p-${e.part}` }, icon(e.part), h('div',
 // ───────── Board ─────────
 
 let phoneStage = 'new';
+/** Tiles shown in a column before "Show all". */
+const COLUMN = 30;
+const showAll = new Set();
 function boardScreen(wanted) {
   const all = { ...STAGES, ...DONE };
   if (wanted in STAGES) phoneStage = wanted;
@@ -228,7 +243,8 @@ function boardScreen(wanted) {
   if (!(phoneStage in stages)) phoneStage = Object.keys(stages)[0];
   const columns = Object.entries(stages).map(([key, label]) => {
     const jobs = state.jobs.filter((j) => j.stage === key);
-    return h('section', { class: `column${key === phoneStage ? ' shown' : ''}`, 'data-stage': key }, h('h2', {}, label, h('span', {}, String(jobs.length))), jobs.length ? h('ul', {}, jobs.map(tile)) : h('p', { class: 'empty small' }, 'None'));
+    return h('section', { class: `column${key === phoneStage ? ' shown' : ''}`, 'data-stage': key }, h('h2', {}, label, h('span', {}, String(jobs.length))), jobs.length ? h('ul', {}, jobs.slice(0, showAll.has(key) ? undefined : COLUMN).map(tile)) : h('p', { class: 'empty small' }, 'None'),
+      jobs.length > COLUMN && !showAll.has(key) && h('button', { onclick: () => { showAll.add(key); draw(); } }, `Show all ${jobs.length}`));
   });
   const picker = h('select', { 'aria-label': 'Stage to show', onchange: (e) => {
     phoneStage = e.target.value;
@@ -244,7 +260,7 @@ function tile(j) {
   const foot = j.next_step && j.next_date ? h('p', { class: `foot ${dayDiff(j.next_date) <= 0 ? 'warn' : 'quiet'}` }, `${j.next_step} · ${nearDay(j.next_date)}`)
     : j.stage === 'applied' && j.applied_on ? h('p', { class: 'foot quiet' }, `Applied ${shortDate(j.applied_on)}`)
     : j.kit_status === 'ready' && ['new', 'to_apply'].includes(j.stage) ? h('p', { class: 'foot good' }, 'Résumé ready') : null;
-  return h('li', { class: 'tile' }, roleLink(j), h('p', { class: 'quiet' }, j.company), j.location && h('p', { class: 'quiet' }, j.location), foot);
+  return h('li', { class: 'tile' }, roleLink(j), h('p', { class: 'quiet' }, j.company, j.score != null && ['new', 'to_apply'].includes(j.stage) && ` · Fit ${j.score}`), j.location && h('p', { class: 'quiet' }, j.location), foot);
 }
 
 // ───────── one role ─────────
@@ -326,10 +342,11 @@ async function roleScreen(id) {
       h('div', { class: 'row' }, j.url && h('button', { onclick: () => act(() => call(`jobs/${id}/check`, 'POST'), (r) => `${r.reason}.`) }, 'Check it\'s open'), j.url && h('a', { class: 'button primary', href: j.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open the posting'))),
     h('div', { class: 'split' },
       h('div', { class: 'stack' },
-        j.fit && card('Why it fits', h('p', {}, j.fit)),
+        j.fit && card(j.score == null ? 'Why it fits' : `Why it fits: ${j.score} out of 100`, h('p', {}, j.fit)),
         resumeCard,
-        card('People', contacts.length ? h('ul', { class: 'list' }, contacts.map((c) => person(c, false))) : h('p', { class: 'quiet' }, 'Find up to three people tied to this role, with a short note drafted for each. You send them yourself.'),
-          h('div', { class: 'row field' }, h('button', { disabled: working(`people-${id}`), onclick: () => act(() => call(`jobs/${id}/people`, 'POST'), 'Looking for people. This takes a few minutes.').then(poll) }, contacts.length ? 'Look for more' : 'Find people'))),
+        card('People', contacts.length ? h('ul', { class: 'list' }, contacts.map((c) => person(c, false))) : h('p', { class: 'quiet' }, j.people_looked_at ? "Rolebook looked, but couldn't confirm anyone from public search results. Try the links below." : 'Find up to three people tied to this role, with a LinkedIn message and an email drafted for each. You send them yourself.'),
+          h('div', { class: 'row field' }, h('button', { disabled: working(`people-${id}`), onclick: () => act(() => call(`jobs/${id}/people`, 'POST'), 'Looking for people. This takes a few minutes.').then(poll) }, contacts.length ? 'Look for more' : 'Find people')),
+          h('p', { class: 'quiet small field' }, 'Or look on LinkedIn yourself: ', linkedIn(`${j.company} ${j.title}`, 'same job'), ', ', linkedIn(`${j.company} recruiter`, 'recruiters'), state.school && [', ', linkedIn(`${j.company} ${state.school}`, 'alumni')], '.')),
         card('Posting', j.posting_text ? h('div', { class: 'posting', tabIndex: 0, role: 'region', 'aria-label': 'Posting text' }, j.posting_text) : h('p', { class: 'quiet' }, "Rolebook doesn't have this posting's text. Open the posting, copy it, and paste it here."), editPosting)),
       h('div', { class: 'stack' },
         k?.beforeYouApply.length > 0 && card('Before you apply', h('p', { class: 'quiet' }, 'Only you can confirm these.'), h('ul', { class: 'checks' }, k.beforeYouApply.map((b) => h('li', {}, h('span', {}, b))))),
@@ -340,6 +357,9 @@ async function roleScreen(id) {
 
 // ───────── People ─────────
 
+/** A LinkedIn people search for you to open. Rolebook itself never opens LinkedIn. */
+const linkedIn = (words, label) => h('a', { href: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(words)}`, target: '_blank', rel: 'noopener noreferrer' }, label);
+
 function person(c, showRole = true) {
   const job = state.jobs.find((j) => j.id === c.job_id);
   return h('li', {},
@@ -349,10 +369,10 @@ function person(c, showRole = true) {
     c.why && h('p', {}, c.why),
     showRole && job && h('p', { class: 'small' }, 'For ', h('a', { href: `#/role/${job.id}` }, job.title)),
     c.note && h('p', { class: 'note' }, c.note),
-    c.email_draft && h('details', {}, h('summary', {}, 'Longer version for email'), h('p', { class: 'note' }, c.email_draft)),
+    c.email_draft && h('details', {}, h('summary', {}, 'Email version'), c.email_subject && h('p', {}, h('b', {}, `Subject: ${c.email_subject}`)), h('p', { class: 'note' }, c.email_draft)),
     h('div', { class: 'row' },
-      c.note && h('button', { onclick: () => copy(c.note) }, 'Copy note'),
-      c.email_draft && h('button', { onclick: () => copy(c.email_draft) }, 'Copy email'),
+      c.note && h('button', { onclick: () => copy(c.note) }, 'Copy LinkedIn message'),
+      c.email_draft && h('button', { onclick: () => copy(c.email_subject ? `Subject: ${c.email_subject}\n\n${c.email_draft}` : c.email_draft) }, 'Copy email'),
       h('button', { class: 'plain', 'aria-label': `Remove ${c.name}`, onclick: () => confirm(`Remove ${c.name} from Rolebook?`) && act(() => call(`contacts/${c.id}`, 'DELETE'), 'Removed.') }, 'Remove')));
 }
 const peopleScreen = () => [
@@ -366,19 +386,32 @@ const peopleScreen = () => [
 
 const EVERY = { 1: 'Daily', 7: 'Weekly', 30: 'Monthly' };
 const addCompany = () => openDialog('Add a company', [['name', 'Company', { required: true }], ['careers_url', 'Link to the page that lists its jobs', { type: 'url', required: true }]], 'Add company', (body) => call('companies', 'POST', body));
-function companiesScreen() {
+let companyFilter = '';
+async function companiesScreen() {
+  const { companies } = await call('companies');
   const { companyCheck: c } = state.schedule;
+  const MOST = 100;
+  const row = (co) => h('tr', {},
+    h('td', {}, co.careers_url ? h('a', { href: co.careers_url, target: '_blank', rel: 'noopener noreferrer' }, co.name) : co.name),
+    h('td', { class: 'quiet' }, co.readable ? co.last_result ?? 'Not checked yet' : "Rolebook can't read this one's job list, so check it yourself"),
+    h('td', { class: 'quiet' }, co.readable ? EVERY[co.every] : ''),
+    h('td', {}, h('button', { class: 'plain', 'aria-label': `Remove ${co.name}`, onclick: () => confirm(`Stop checking ${co.name}?`) && act(() => call(`companies/${co.id}`, 'DELETE'), 'Removed.') }, 'Remove')));
+  const body = h('tbody', {});
+  const shown = h('p', { class: 'quiet small shown', role: 'status' });
+  const fill = () => {
+    const hits = companies.filter((co) => co.name.toLowerCase().includes(companyFilter.toLowerCase()));
+    body.replaceChildren(...hits.slice(0, MOST).map(row));
+    shown.textContent = hits.length > MOST ? `Showing ${MOST} of ${hits.length.toLocaleString()}, most matches first.` : `${hits.length} ${hits.length === 1 ? 'company' : 'companies'}`;
+  };
+  fill();
   return [
-    head('Companies', `Rolebook reads these job boards for free${c.enabled ? `, starting at ${c.time} each day` : ' when you press Check companies'}.`, h('button', { onclick: addCompany }, 'Add a company'), checkButton()),
+    head('Companies', `Rolebook reads these job lists for free${c.enabled ? `, starting at ${c.time} each day` : ' when you press Check companies'}. Ones that never match are read less often.`, h('button', { onclick: addCompany }, 'Add a company'), checkButton()),
     setupNotice(),
-    state.companies.length
-      ? h('section', { class: 'card' }, h('table', {}, h('thead', {}, h('tr', {}, ['Company', 'Last result', 'How often', ''].map((t) => h('th', { scope: 'col' }, t || h('span', { 'aria-label': 'Remove' }))))),
-        h('tbody', {}, state.companies.map((co) => h('tr', {},
-          h('td', {}, co.careers_url ? h('a', { href: co.careers_url, target: '_blank', rel: 'noopener noreferrer' }, co.name) : co.name),
-          h('td', { class: 'quiet' }, co.readable ? co.last_result ?? 'Not checked yet' : "Rolebook can't read this one's job list, so check it yourself"),
-          h('td', { class: 'quiet' }, co.readable ? EVERY[co.every] : ''),
-          h('td', {}, h('button', { class: 'plain', 'aria-label': `Remove ${co.name}`, onclick: () => confirm(`Stop checking ${co.name}?`) && act(() => call(`companies/${co.id}`, 'DELETE'), 'Removed.') }, 'Remove')))))))
-      : h('section', { class: 'card empty' }, h('p', {}, 'Add companies you\'d like to work for. Rolebook can read job lists on Greenhouse, Lever and Ashby.')),
+    companies.length
+      ? h('section', { class: 'card' },
+        h('label', { htmlFor: 'company-filter' }, 'Find a company'), h('input', { id: 'company-filter', type: 'search', value: companyFilter, oninput: (e) => { companyFilter = e.target.value; fill(); } }), shown,
+        h('table', {}, h('thead', {}, h('tr', {}, ['Company', 'Last result', 'How often', ''].map((t) => h('th', { scope: 'col' }, t || h('span', { 'aria-label': 'Remove' }))))), body))
+      : h('section', { class: 'card empty' }, h('p', {}, 'The starter list is added the first time you press "Check companies". You can add your own too, if their jobs are on Greenhouse, Lever or Ashby.')),
   ];
 }
 
@@ -418,11 +451,12 @@ async function setupScreen() {
           }
         } }, 'Save'))),
       h('div', { class: 'stack' },
-        card(state.problems.length ? 'Still to do' : 'You\'re set up', state.problems.length ? h('ul', { class: 'checks' }, state.problems.map((p) => h('li', {}, h('span', {}, p)))) : h('p', { class: 'quiet' }, 'Your files are complete.'),
+        card(state.problems.length ? 'Still to do' : 'You\'re set up', state.problems.length ? h('ul', { class: 'checks' }, state.problems.map((p) => h('li', {}, h('span', {}, p)))) : h('p', { class: 'quiet' }, 'Press "Find and prepare jobs" on Today to start. After that, Rolebook does it each morning.'),
           missing && !state.demo && h('div', { class: 'row field' }, h('button', { class: 'primary', onclick: () => act(() => call('setup', 'POST'), 'Starter files are ready to edit.') }, 'Create starter files'))),
         card('Claude', state.demo ? h('p', {}, 'The demo uses canned answers and never contacts Claude.') : [
           h('p', { class: state.aiProblem ? 'warn' : '' }, state.aiProblem ?? (state.claudeAuth === 'api-key' ? 'Using the API key in your .env file.' : 'Using the account you signed in to Claude Code with.')),
-          h('p', { class: 'quiet field' }, spent.calls ? `${count(spent.calls, 'call')} in the last 30 days, about $${spent.cost.toFixed(2)} at API prices.` : 'No calls in the last 30 days.')]),
+          h('p', { class: 'quiet field' }, spent.calls ? `${count(spent.calls, 'call')} in the last 30 days, about $${spent.cost.toFixed(2)} at API prices.` : 'No calls in the last 30 days.'),
+          state.schedule.companyCheck.enabled && state.schedule.autopilot.enabled && h('p', { class: 'quiet field' }, `Used by itself each day to rank and prepare roles, until the day's total reaches $${state.schedule.autopilot.maxCostPerDayUsd.toFixed(2)}. Change this under "autopilot" in Settings.`)]),
         card('Your data', h('p', { class: 'quiet' }, 'Everything is stored on this computer, in the data and profile folders.'), h('div', { class: 'row field' }, h('a', { class: 'button', href: '/api/export' }, 'Download my board'))))),
   ];
 }
@@ -442,7 +476,7 @@ async function draw(moved = false) {
   const [page, arg] = route();
   let view;
   try {
-    view = page === 'board' ? boardScreen(arg) : page === 'role' ? await roleScreen(arg) : page === 'people' ? peopleScreen() : page === 'companies' ? companiesScreen() : page === 'setup' ? await setupScreen() : todayScreen();
+    view = page === 'board' ? boardScreen(arg) : page === 'role' ? await roleScreen(arg) : page === 'people' ? peopleScreen() : page === 'companies' ? await companiesScreen() : page === 'setup' ? await setupScreen() : todayScreen();
   } catch (e) {
     view = [head('That page isn\'t here', e.message), h('a', { class: 'button', href: '#/board' }, 'Go to the board')];
   }

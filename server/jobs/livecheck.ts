@@ -3,6 +3,7 @@
 //   closed      the page is gone, says it's closed, or sends you to a general careers page.
 //   unverified  can't tell: the page needs JavaScript, blocks programs, or asks not to be read. Kept, never dropped.
 import { config } from '../config.ts';
+import { demoPosting } from '../demo-posting.ts';
 import { all, run, log } from '../db.ts';
 import { fetchText, mayRead } from '../net.ts';
 import type { Settings } from '../settings.ts';
@@ -181,7 +182,7 @@ async function askBoard(link: string, wanted: string, sources: Settings['sources
 
 /** Check one posting. */
 export async function checkPosting(link: string, title: string, sources: Settings['sources']): Promise<Verdict> {
-  if (config.demo) return { status: 'live', reason: 'Open (demo)' };
+  if (config.demo) return { status: 'live', reason: 'Open (demo)', text: demoPosting('A made-up employer', title, 'Columbus, OH') };
   try {
     if (isJobList(link)) return { status: 'unverified', reason: 'This link opens a list of jobs, not one posting' };
     const fromBoard = await askBoard(link, title, sources).catch(() => null);

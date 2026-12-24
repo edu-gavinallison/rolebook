@@ -25,7 +25,8 @@ Check a tailored résumé before the person sees it. Someone else did the reword
 - Fail the cover letter if it says anything the résumé and the notes above don't support.
 - Give a verdict for every ID listed. When you're unsure, fail it and say why.
 
-Then list anything the posting asks the person to confirm, meet or attach that is missing here:
+Then list anything that could stop or delay this application, such as a document, deadline or firm requirement, that is
+missing here. Often there's nothing. Leave out general traits and nice-to-haves:
 {{beforeYouApply}}
 Leave these out, because they're already settled:
 {{alreadySettled}}

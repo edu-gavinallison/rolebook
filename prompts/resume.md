@@ -27,8 +27,10 @@ Tailor a résumé to one job posting by rewording lines that are already on it.
 {{coverLetterRule}}
 
 # Before you apply
-List everything the posting asks for that the person has to confirm, meet or attach: documents, start date, right to
-work, place, travel, tests, deadline. One short line each. Don't decide for them that they meet it. Leave these out,
+List what the posting asks for that could stop or delay this application unless the person checks it: documents, deadline,
+start date, right to work, place, hours, travel, tests, a required skill or licence that isn't on their résumé. Most important
+first, 7 at most, one short line each. Leave out general traits, nice-to-haves, and things the posting doesn't say. Don't
+decide for them that they meet it. Leave these out,
 because they're already settled:
 {{alreadySettled}}
 

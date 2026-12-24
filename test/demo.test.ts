@@ -3,8 +3,9 @@ process.env.TEST_DEMO = '1';
 await import('./setup.ts');
 import assert from 'node:assert/strict';
 import test from 'node:test';
-const { all, get } = await import('../server/db.ts');
+const { all, get, run } = await import('../server/db.ts');
 const { fillSampleBoard, DEMO_REWRITES, DEMO_SEARCH_ROWS } = await import('../server/demo-data.ts');
+const { runAutopilot, GOOD_FIT } = await import('../server/autopilot.ts');
 const { runSearch } = await import('../server/jobs/search.ts');
 const { fetchText } = await import('../server/net.ts');
 const { findPeople } = await import('../server/outreach.ts');
@@ -24,7 +25,7 @@ test('every company, link and person in the demo is marked as made up', () => {
 
 test('a search adds ranked roles, and running it again adds none', async () => {
   assert.equal((await runSearch()).added, DEMO_SEARCH_ROWS.length);
-  assert.ok(get(`SELECT rank, fit FROM jobs WHERE company = 'Maple County (demo)'`).fit);
+  assert.ok(get(`SELECT score, fit FROM jobs WHERE company = 'Maple County (demo)' AND score > 0`).fit);
   assert.equal((await runSearch()).added, 0);
 });
 
@@ -57,4 +58,30 @@ test('outreach drafts notes for up to three people and marks none as contacted',
   const people = all('SELECT * FROM contacts WHERE job_id = 4');
   assert.equal(people.length, 3);
   assert.ok(people.every((p) => p.status === 'to_contact' && p.note.length <= 300));
+});
+
+test('left alone, Rolebook prepares the best roles with a résumé and messages, and applies to none', async () => {
+  const before = all('SELECT job_id FROM kits').map((k) => k.job_id);
+  const result = await runAutopilot();
+  assert.equal(result.ready, 3);
+  assert.ok(result.people >= 3);
+  const made = all('SELECT jobs.* FROM jobs JOIN kits ON kits.job_id = jobs.id').filter((j) => !before.includes(j.id));
+  assert.equal(made.length, 3);
+  assert.equal(new Set(made.map((j) => j.company)).size, 3, 'one role for each company');
+  assert.ok(made.every((j) => j.score >= GOOD_FIT && j.stage === 'new' && !j.applied_on));
+  for (const j of made) assert.ok(get('SELECT 1 FROM contacts WHERE job_id = ? AND note IS NOT NULL AND email_subject IS NOT NULL AND email_draft IS NOT NULL', j.id), j.company);
+});
+
+test('it gives up after a few failures and leaves the other roles for next time', async () => {
+  for (let i = 0; i < 8; i++) run(`INSERT INTO jobs(company, title, url, score, source, posting_text) VALUES(?, 'Coordinator', ?, 99, 'search', 'Too short to use')`, `Broken ${i} (demo)`, `https://example.com/broken-${i}`);
+  assert.equal((await runAutopilot()).ready, 0);
+  const tried = get(`SELECT COUNT(*) AS n FROM kits JOIN jobs ON jobs.id = job_id WHERE company LIKE 'Broken%'`).n;
+  assert.ok(tried >= 4 && tried <= 5, `${tried} tried`);
+  run(`DELETE FROM jobs WHERE company LIKE 'Broken%'`);
+});
+
+test('it stops at the daily spending limit', async () => {
+  run(`INSERT INTO runs(kind, model, cost_usd) VALUES('rank', 'x', 50)`);
+  assert.deepEqual(await runAutopilot(), { ready: 0, people: 0 });
+  assert.ok(get(`SELECT 1 FROM events WHERE message LIKE 'Paused for today%'`));
 });

@@ -6,10 +6,14 @@
   // "auto" uses this computer's time zone. Or name one, such as "Europe/London".
   "timezone": "auto",
 
-  // What the weekly search looks for.
+  // What you want. The daily company check, the web search and the ranking all use this.
   "search": {
-    "roles": ["Program coordinator", "Logistics coordinator", "Training coordinator"],
+    // List 5 to 15 job titles. More titles find more jobs: employers use many names for the same work.
+    // Every word must be in a posting's title, in any order. "Coordinator", "associate", "analyst"
+    // and similar count as the same, so "Program coordinator" also finds "Program Associate".
+    "roles": ["Program coordinator", "Logistics coordinator", "Training coordinator", "Operations coordinator", "Program assistant", "Logistics analyst"],
     "level": "Entry level or new graduate",
+    // A city, a state, a country, or "Remote (US)". Use "United States" for anywhere in the country.
     "locations": ["Columbus, OH", "Chicago, IL", "Remote (US)"],
     "industries": [], // Empty means any.
     "avoid": ["Unpaid roles", "Commission-only pay"],
@@ -17,23 +21,31 @@
     "helpers": 2, // How many searches run side by side (1 to 8). More finds more, and costs more.
     "searchesPerHelper": 6,
     "maxAgeDays": 45,
-    // Uses Claude each time it runs, so it starts switched off. You can always press "Search now".
-    "weekly": { "enabled": false, "day": "Sunday", "time": "07:00" }
+    // A wider search of the web, for employers that aren't on the company list. Uses Claude: about $0.20 each time.
+    "weekly": { "enabled": true, "day": "Sunday", "time": "07:00" }
   },
 
-  // Which job titles the daily company check keeps. Whole words, capitals ignored. An empty list allows anything,
-  // except titleHasAny, which needs at least one entry.
+  // Rolebook looks for early-career jobs unless you say otherwise. If you have more experience, raise "maxYears", or set
+  // "earlyCareer" to false to see every level.
   "filter": {
-    "titleHasAny": ["coordinator", "logistics", "training"],
-    "levelHasAny": [], // For example "new grad", "junior", "associate".
-    "titleHasNone": ["senior", "sr", "manager", "director", "lead", "principal"],
-    "locationHasAny": ["columbus", "chicago", "remote", "united states"]
+    "earlyCareer": true, // Leaves out senior titles and internships.
+    "maxYears": 2, // Leaves out postings that insist on more years of experience than this.
+    "titleHasNone": [], // Words you never want in a title, such as "sales".
+    // Only if you want your own rules in place of "roles" and "locations" above. Whole words, capitals ignored.
+    "titleHasAny": [],
+    "levelHasAny": [],
+    "locationHasAny": []
   },
 
-  // Companies to check every day, for free. Use the link to the page that lists all their jobs.
-  // For example: { "name": "Acme", "careersUrl": "https://job-boards.greenhouse.io/acme" }
+  // Every day, Rolebook reads the job lists of a large starter list of companies, for free. Add your own favourites here,
+  // for example: { "name": "Acme", "careersUrl": "https://job-boards.greenhouse.io/acme" }
   "companies": [],
-  "companyCheck": { "enabled": true, "time": "06:30" },
+  "companyCheck": { "enabled": true, "time": "06:30", "starterList": true },
+
+  // After each check, Rolebook ranks the new roles, then prepares the best ones by itself: a résumé, people to contact, and
+  // a message to each. It uses Claude, about $0.27 for each role, and stops for the day at the limit you set here.
+  // It never applies and never sends anything. That part is yours.
+  "autopilot": { "enabled": true, "rolesPerDay": 3, "findPeople": true, "maxCostPerDayUsd": 2 },
 
   // Where the daily check may read from. docs/job-sources.md says why Workable starts switched off.
   "sources": { "greenhouse": true, "lever": true, "ashby": true, "workable": false },
@@ -56,7 +68,7 @@
   },
 
   // "opus", "sonnet" and "haiku" mean the newest of each. A full model name works too.
-  "models": { "plan": "opus", "search": "haiku", "rank": "opus", "resume": "sonnet", "review": "sonnet", "outreach": "sonnet" },
+  "models": { "plan": "opus", "search": "haiku", "rank": "sonnet", "resume": "sonnet", "review": "sonnet", "outreach": "sonnet" },
 
   // A safety stop for each AI call, in US dollars.
   "maxCostPerCallUsd": 2

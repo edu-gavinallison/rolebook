@@ -19,9 +19,14 @@ try {
   // Windows installs commands as .cmd files, which only start through a shell.
   execFileSync(config.claudeBin, ['--version'], { stdio: 'ignore', shell: process.platform === 'win32' });
 } catch {
-  todo.push('Install Claude Code (https://code.claude.com/docs) to use search, résumé and outreach. The board and the company check work without it.');
+  todo.push('Install Claude Code (https://code.claude.com/docs) for ranking, résumés and messages. Finding jobs works without it.');
 }
 const ai = aiProblem();
 if (ai) todo.push(ai);
 
-console.log(todo.length ? `\nStill to do:\n${todo.map((t) => `  • ${t}`).join('\n')}\n\nThen run: npm start` : '\nAll set. Run: npm start');
+const { autopilot, search } = loadProfile().settings;
+const cost = autopilot.enabled || search.weekly.enabled
+  ? `\nGood to know: once it's set up, Rolebook uses Claude by itself, up to $${autopilot.maxCostPerDayUsd} a day for preparing applications${search.weekly.enabled ? ', plus a weekly web search' : ''}. To change that, see "autopilot" and "weekly" in profile/settings.jsonc.`
+  : '';
+
+console.log(todo.length ? `\nStill to do:\n${todo.map((t) => `  • ${t}`).join('\n')}\n\nThen run: npm start\n${cost}` : `\nAll set. Run: npm start\n${cost}`);

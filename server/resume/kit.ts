@@ -183,7 +183,7 @@ async function prepare({ settings, about, resume }: { settings: Settings; about:
     changes: lines.filter((l) => changes[l.id]).map((l) => ({ id: l.id, before: l.text, after: changes[l.id] })),
     putBack: Object.entries(failed).map(([id, why]) => ({ id, why })),
     coverLetter: letter && `${letter}\n\n${resume.name}`, // Signed here, so the AI never needs your name.
-    beforeYouApply: before,
+    beforeYouApply: before.slice(0, 10),
     emphasis: String(draft.emphasis ?? '').slice(0, 400),
     builtAt: new Date().toISOString(),
   };

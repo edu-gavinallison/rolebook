@@ -1,25 +1,34 @@
 <p align="center"><img src="web/icon.svg" alt="" width="88"></p>
 <h1 align="center">Rolebook</h1>
-<p align="center">AI that handles the busywork of a job search, while you make the calls.<br>
-It searches, ranks, tailors and drafts. <strong>You apply, and you press Send.</strong></p>
+<p align="center">Finds jobs that fit you, prepares each application, and drafts messages to people who work there.<br>
+It does this by itself, every day. <strong>You read it, you apply, and you press Send.</strong></p>
 <p align="center"><a href="https://rolebook.gavinallison.com"><strong>Watch the video</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/configuration.md">Configuration</a> · <a href="docs/privacy.md">Privacy</a></p>
 
-![The Today screen: new roles ranked by fit, what is waiting on you, and recent activity](docs/images/today.png)
+![The Today screen: new roles ranked by fit, and what is waiting on you](docs/images/today.png)
 
 Rolebook is a small web app that runs on your own computer. Your résumé, job list and notes stay in two folders there.
 The AI steps run through your own copy of [Claude Code](https://code.claude.com/docs), with your own Claude access.
 
+It's made for people starting out: recent graduates and anyone in the first years of a career. If you have more experience,
+[one setting](docs/configuration.md#which-jobs-you-see) changes that.
+
 ## What it does
 
-- **Search.** Once a week, or when you ask, several AI helpers search the web side by side. Rolebook opens what they
-  find, drops postings that have closed, and ranks the rest by how well they fit you.
-- **Daily check.** It reads the public job boards of companies you name. This is plain code and costs nothing.
-- **Résumé.** For a role you pick, it rewords lines you already have to bring out what the job asks for. Every line of your
-  résumé stays, in your order: it doesn't cut, move or add lines. A second AI pass
-  compares every changed line with your original and sends weak ones back. If a line still fails, your own wording stays.
-- **Before you apply.** It lists what only you can confirm, such as a start date, a transcript or references.
-- **Outreach.** It looks for up to three people tied to a role and drafts a short note to each.
-- **Board.** It keeps every role in one place, from New to Offer, with your next step and date.
+While Rolebook is running, this happens every morning:
+
+1. **Finds jobs.** It reads the public job lists of more than 2,100 employers and keeps new roles with your titles, in your places,
+   at your level. This is plain code and costs nothing. Once a week, AI helpers also search the wider web.
+2. **Ranks them.** An AI step reads each new posting, scores how well it fits you from 0 to 100, and says why. Poor fits are
+   dropped.
+3. **Prepares the best three.** For each one:
+   - **A résumé.** It rewords lines you already have to bring out what the job asks for. A second AI pass compares every
+     changed line with your original. If a line fails twice, your own wording stays. It never cuts, moves or adds lines.
+   - **What only you can confirm,** such as a start date, a transcript or references.
+   - **People.** It looks for up to three people at that employer: someone who does the job, a recruiter, or someone from
+     your school. It drafts a LinkedIn message and an email to each.
+4. **Leaves the rest to you.** Everything waits on one board, from New to Offer, with your next step and date.
+
+You choose how many roles it prepares and how much it may spend in a day. You can also start any step yourself.
 
 Rolebook has no code that submits an application or sends a message. That is a design rule, and a test checks it.
 
@@ -52,11 +61,13 @@ It needs no account and never goes online. Press Ctrl+C to stop it.
    |---|---|
    | `profile/resume.md` | Your résumé, in a simple [layout](docs/configuration.md#your-résumé) |
    | `profile/about.md` | A few lines about you and what you want |
-   | `profile/settings.jsonc` | Roles, places, companies, schedule, models |
+   | `profile/settings.jsonc` | Job titles, places, level, schedule, daily limit |
+
+   List 5 to 15 job titles. This matters most: with only two or three, few jobs will match.
 
 3. For the AI steps, install [Claude Code](https://code.claude.com/docs), then put an API key in `.env`. An API key is pay
-   as you go. [Claude access](docs/claude-access.md) explains the options and what they cost. Without Claude, the board and
-   the daily check still work.
+   as you go. [Claude access](docs/claude-access.md) explains the options and what they cost. Without Claude, Rolebook still
+   finds jobs every day, but doesn't rank them or prepare anything.
 
 4. Start it, and open <http://localhost:4321>:
 
@@ -64,14 +75,25 @@ It needs no account and never goes online. Press Ctrl+C to stop it.
    npm start
    ```
 
-The Setup screen shows anything that's still missing, including details left over from the example person. Schedules run only while Rolebook is running.
+The Setup screen shows anything that's still missing, including details left over from the example person. When it's
+clear, press **Find and prepare jobs** to start the first run, or wait for the next morning. A full check takes about 15 minutes,
+because it reads job lists slowly on purpose. New roles appear as it finds them. Rolebook works only while it's
+running and your computer is awake.
 
 ### What it costs
 
-Rolebook is free. The AI steps use Claude, which you pay for. In our small tests, at API prices, a search with two helpers
-cost $0.10 to $0.20, a tailored résumé $0.07 to $0.08, and a round of outreach about $0.05. The outreach and the cheaper
-search used the smallest model. Longer postings, more helpers and stronger models cost more. The Setup screen adds up what
-you've used, and [Claude access](docs/claude-access.md#what-it-costs) explains how to keep it low.
+Rolebook is free, and so is finding jobs. The AI steps use Claude, which you pay for. **They run by themselves once you've set
+Rolebook up**, and stop preparing roles for the day at a limit you choose. It starts at $2. In our own small tests, at API prices:
+
+| Step | About |
+|---|---|
+| Ranking 25 new roles | $0.09 |
+| One role prepared: résumé, review, people and messages | $0.27 |
+| The weekly web search | $0.20 |
+
+So three roles a day come to about $0.90 a day. The first run costs a little more, because every job is new. To pay nothing
+until you ask, set `autopilot.enabled` and `search.weekly.enabled` to `false`. [Claude access](docs/claude-access.md#what-it-costs)
+has more ways to keep it low.
 
 ## Configuration
 
@@ -83,18 +105,34 @@ plain Markdown files in [`prompts/`](prompts).
 
 ```mermaid
 flowchart LR
-  A[Search helpers] --> C[Live check]
-  B[Company job boards] --> E
+  A[Employers' job lists] --> C[Your titles, places and level]
+  B[Weekly web search] --> L[Still open?] --> C
   C --> D[Rank by fit] --> E[Board]
-  E --> F[Reword résumé] --> G[Code checks] --> H[Review each line]
+  E -- the best few --> F[Reword résumé] --> G[Code checks] --> H[Review each line]
   H -- weak line --> F
-  H --> I[You read it and apply]
-  E --> J[Find people, draft notes] --> K[You send them]
+  H --> I[Find people, draft messages] --> K[You read, apply and send]
 ```
 
-Rolebook uses AI only where judgment is needed. Finding duplicates, checking that postings are open and refusing rewrites
-that add a number are plain code. It has no runtime dependencies and no build step: Node runs the TypeScript directly, and
+Rolebook uses AI only where judgment is needed. Reading job lists, judging a posting's level, finding duplicates and refusing
+rewrites that add a number are plain code. It has no runtime dependencies and no build step: Node runs the TypeScript directly, and
 data goes into SQLite, which is built into Node. [How it works](docs/how-it-works.md) has the details and a map of the code.
+
+## Common questions
+
+**Do I have to give it a list of companies?** No. It comes with one, in [`companies.json`](companies.json), and you can add
+your own. How many jobs you see depends mostly on your titles and places.
+
+**What are the AI helpers?** Each one is a single, short run of Claude Code on your computer, with one job to do. It gets a
+prompt, gives an answer and stops. They don't keep running in the background or talk to each other.
+
+**Can they see my screen, browser or accounts?** No. They can't open your browser, files or sign-ins. Two steps, the web
+search and finding people, may use Claude's web search. The others have no tools at all.
+
+**Is my email or LinkedIn connected?** No, neither. Rolebook writes the messages, and you copy and send them yourself.
+
+**Can the person who made this see anything?** No. Your copy isn't connected to theirs or to any Rolebook server.
+
+**Can it apply for me?** No, on purpose. You should read what goes out under your name.
 
 ## Privacy
 
@@ -108,8 +146,10 @@ data goes into SQLite, which is built into Node. [How it works](docs/how-it-work
 ## Limits
 
 - **Check everything.** The review catches a lot, but AI makes mistakes. You're responsible for what's on your résumé.
-- **It won't find every job.** It sees public web search results and three hiring systems: Greenhouse, Lever and Ashby.
-  [Job sources](docs/job-sources.md) explains why others are left out.
+- **It won't find every job.** It reads three hiring systems, Greenhouse, Lever and Ashby, and searches the web. Many big
+  employers, hospitals and governments use other systems, so keep looking elsewhere too. The company list is mostly in the US
+  and leans toward technology. [Job sources](docs/job-sources.md) explains why others are left out.
+- **It finds public profiles, not email addresses.** It doesn't guess addresses, and the people it finds can be out of date.
 - **Some postings can't be read** by a program. Rolebook says so, and you can paste the text in.
 - **It writes a clean, plain résumé** as a Word file or PDF. It doesn't keep the design of a résumé you already have.
 - **It's new.** Version 0.1 is used and tested mainly on a Mac. The automated tests are set up to run on Linux and

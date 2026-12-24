@@ -21,7 +21,7 @@ const row = (angle: string, company: string, title: string, location: string, sa
   angle, company, title, location, salary, fit, work_mode: /remote/i.test(location) ? 'remote' : 'hybrid', posted_at: '2 days ago',
   url: `https://example.com/jobs/${`${company} ${title}`.toLowerCase().replace(/[^a-z]+/g, '-')}`,
 });
-/** What "Search now" finds in the demo. */
+/** What "Search the web" finds in the demo. */
 export const DEMO_SEARCH_ROWS = [
   row('Hospitals and health systems', 'Willowmere Health (demo)', 'Patient Scheduling Coordinator', 'Columbus, OH', '$61,000–$68,000', 'They want someone who can interview staff and map a process, which you did at the help desk. Some early starts.'),
   row('Hospitals and health systems', 'Willowmere Health (demo)', 'Training Coordinator, Clinics', 'Remote (US)', null, 'Entry level, and the guides they need are like the ones you wrote. The posting gives no pay.'),

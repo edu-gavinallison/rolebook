@@ -18,35 +18,59 @@ says which line to fix. Leave an option out to use its default.
 | `name` | Your name, used in outreach notes |
 | `timezone` | `"auto"`, or a name such as `"Europe/London"` |
 
-### Search
+### What you want
 
 | Option | What it does |
 |---|---|
-| `search.roles` | Job titles to look for. Needs at least one |
+| `search.roles` | Job titles to look for, 5 to 15 of them. A title matches when it has all the words, in any order. "Coordinator", "associate", "assistant", "specialist", "analyst" and similar count as the same word next to another one |
 | `search.level` | Your level, in your own words |
-| `search.locations` | Places, including "Remote" |
+| `search.locations` | Cities, states or countries, and "Remote (US)". Leave empty for anywhere |
 | `search.industries` | Leave empty for any |
 | `search.avoid` | What to skip |
 | `search.notes` | Anything else, such as a start date |
 | `search.helpers` | How many searches run side by side, 1 to 8. Starts at 2. More finds more, and costs more |
 | `search.searchesPerHelper` | Web searches per helper, 1 to 12 |
-| `search.maxAgeDays` | Skip postings older than this |
-| `search.weekly` | `enabled`, `day` and `time`. Off to begin with, because each search uses Claude |
+| `search.maxAgeDays` | Skip postings older than this, from any source |
+| `search.weekly` | `enabled`, `day` and `time` of the web search, which uses Claude |
+
+### Which jobs you see
+
+Rolebook looks for early-career jobs unless you say otherwise.
+
+| Option | What it does |
+|---|---|
+| `filter.earlyCareer` | Leaves out senior titles, and internships unless one of your roles is one. Set it to `false` to see every level |
+| `filter.maxYears` | Leaves out postings that insist on more years of experience than this. Works only while `earlyCareer` is on |
+| `filter.titleHasNone` | Drop titles with any of these words |
+| `filter.titleHasAny` | Your own title words, used in place of `search.roles` for the company check |
+| `filter.levelHasAny` | If filled in, the title must also have one of these |
+| `filter.locationHasAny` | Your own place words, used in place of `search.locations`. A posting with no place is kept |
+
+**Not enough jobs?** Add titles first, and shorter ones: "Analyst" matches far more than "Business operations analyst". Then
+add places, or use a whole state or country. **Too many?** Do the opposite, or add words to `titleHasNone`.
 
 ### Daily company check
 
 | Option | What it does |
 |---|---|
-| `companies` | A list of `{ "name": "…", "careersUrl": "…" }`. Use the page that lists all the company's jobs |
 | `companyCheck.enabled`, `companyCheck.time` | Whether and when it runs |
-| `filter.titleHasAny` | Keep titles with any of these words. Needs at least one |
-| `filter.levelHasAny` | If filled in, the title must also have one of these |
-| `filter.titleHasNone` | Drop titles with any of these |
-| `filter.locationHasAny` | Keep only these places. A posting with no place is kept |
+| `companyCheck.starterList` | Use the list that comes with Rolebook. Set it to `false` before the first check to use only your own |
+| `companies` | Your own additions: `{ "name": "…", "careersUrl": "…" }`. Use the page that lists all the company's jobs |
 | `sources.greenhouse`, `sources.lever`, `sources.ashby`, `sources.workable` | Which hiring systems may be read. See [job sources](job-sources.md) |
 
-Companies from good search results join the list by themselves. One that hasn't had a match for a month is read weekly, and
-after three months, monthly. A company you remove from the app comes back if it's still listed in `companies`.
+Employers from good search results join the list by themselves. One that hasn't had a match for a month is read weekly, and
+after three months, monthly. A company you remove stays removed until you add it again in the app.
+
+### Preparing applications by itself
+
+| Option | What it does |
+|---|---|
+| `autopilot.enabled` | After each check, rank the new roles and prepare the best ones |
+| `autopilot.rolesPerDay` | How many to prepare in each run, 0 to 20. With 0, it only ranks |
+| `autopilot.findPeople` | Also find people and draft messages |
+| `autopilot.maxCostPerDayUsd` | Starts nothing new once the day's AI use reaches this. A step already running finishes |
+
+Only roles that score 65 or more are prepared, one for each employer at a time. Nothing is ever sent or submitted.
 
 ### Résumé
 
@@ -71,7 +95,7 @@ after three months, monthly. A company you remove from the app comes back if it'
 
 | Option | What it does |
 |---|---|
-| `models.plan`, `models.search`, `models.rank` | Models for the three search steps |
+| `models.plan`, `models.search`, `models.rank` | Models for planning and running the web search, and for ranking |
 | `models.resume`, `models.review` | Models for the résumé and its review |
 | `models.outreach` | Model for finding people and drafting notes |
 | `maxCostPerCallUsd` | A safety stop for each AI call, in US dollars. A search makes one call per helper, plus two |

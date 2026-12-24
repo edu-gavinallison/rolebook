@@ -36,6 +36,8 @@ npm test
 - Check screens at phone width and with the keyboard alone.
 - Use made-up people and companies, marked "(demo)", with example.com links. Never include a real résumé, contact or key.
 - If you add a setting, add it to `profile.example/settings.jsonc` and `docs/configuration.md`. A test checks both.
+- To add an employer to `companies.json`, put `["Name", "greenhouse", "board"]` in alphabetical order, using the last part of its
+  job page's address. It should have early-career jobs. No staffing agencies or sites that repost other employers' jobs.
 - Say in the pull request if AI wrote part of it, and make sure you understand all of it.
 
 ## Style

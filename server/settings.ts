@@ -20,21 +20,24 @@ export const DEFAULTS = {
     helpers: 2,
     searchesPerHelper: 6,
     maxAgeDays: 45,
-    weekly: { enabled: false, day: 'Sunday', time: '07:00' },
+    weekly: { enabled: true, day: 'Sunday', time: '07:00' },
   },
   filter: {
+    earlyCareer: true,
+    maxYears: 2,
     titleHasAny: [] as string[],
     levelHasAny: [] as string[],
     titleHasNone: [] as string[],
     locationHasAny: [] as string[],
   },
   companies: [] as { name: string; careersUrl: string }[],
-  companyCheck: { enabled: true, time: '06:30' },
+  companyCheck: { enabled: true, time: '06:30', starterList: true },
+  autopilot: { enabled: true, rolesPerDay: 3, findPeople: true, maxCostPerDayUsd: 2 },
   sources: { greenhouse: true, lever: true, ashby: true, workable: false },
   resume: { pageSize: 'letter', coverLetter: 'when-asked', neverSay: [] as string[] },
   alreadySettled: [] as string[],
   outreach: { maxPeople: 3, school: '', lookFor: [] as string[], noteMaxCharacters: 300, tone: '' },
-  models: { plan: 'opus', search: 'haiku', rank: 'opus', resume: 'sonnet', review: 'sonnet', outreach: 'sonnet' },
+  models: { plan: 'opus', search: 'haiku', rank: 'sonnet', resume: 'sonnet', review: 'sonnet', outreach: 'sonnet' },
   maxCostPerCallUsd: 2,
 };
 export type Settings = typeof DEFAULTS;
@@ -86,6 +89,9 @@ export function parseSettings(text: string): { settings: Settings; problems: str
   range(s.search.helpers, 1, 8, 'search.helpers');
   range(s.search.searchesPerHelper, 1, 12, 'search.searchesPerHelper');
   range(s.search.maxAgeDays, 1, 365, 'search.maxAgeDays');
+  range(s.filter.maxYears, 0, 20, 'filter.maxYears');
+  range(s.autopilot.rolesPerDay, 0, 20, 'autopilot.rolesPerDay');
+  range(s.autopilot.maxCostPerDayUsd, 0, 100, 'autopilot.maxCostPerDayUsd');
   range(s.outreach.maxPeople, 1, 3, 'outreach.maxPeople');
   range(s.outreach.noteMaxCharacters, 100, 1000, 'outreach.noteMaxCharacters');
   range(s.maxCostPerCallUsd, 0.05, 50, 'maxCostPerCallUsd');
@@ -137,7 +143,7 @@ export function createStarterFiles(): string[] {
 }
 
 /** Settings that describe the example person, where a leftover would quietly give you someone else's results. */
-const PERSONAL = ['search.roles', 'search.locations', 'search.notes', 'filter.titleHasAny', 'filter.locationHasAny', 'alreadySettled', 'outreach.school'];
+const PERSONAL = ['search.roles', 'search.locations', 'search.notes', 'alreadySettled', 'outreach.school'];
 
 /** What is still there from the made-up example, in words that say where to look. */
 function exampleLeftovers(files: Record<string, string>, settings: Settings): string[] {

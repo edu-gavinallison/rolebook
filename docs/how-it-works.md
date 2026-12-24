@@ -2,15 +2,23 @@
 
 Rolebook is one Node.js program: a small web server, a set of background steps and a SQLite file.
 
-## The search
+## Each day
+
+1. Code reads the job list of every employer that's due. It keeps titles and places you asked for.
+2. For each new match, code reads the posting and drops it if it insists on more experience than you allow. It remembers
+   what it dropped, so nothing is read twice.
+3. An AI step scores what's left, 25 at a time and up to 100 a run, newest first. Roles under 40 leave the board.
+4. The best few are prepared: a résumé, then people and messages. If a posting turns out to be closed or unreadable, the next
+   best takes its place.
+5. It stops at your daily limit. Roles on your board that an employer has taken down move to Closed.
+
+## The weekly web search
 
 1. One AI call splits your search into angles, such as "hospitals" or "city government".
 2. One helper per angle searches the web, all at the same time.
-3. Code merges the results. It drops duplicates, sites that copy other employers' jobs, and roles already on your board.
-4. Code opens each posting. Closed ones are dropped. Ones it can't read are kept and marked.
-5. One AI call ranks what's left and says why each role fits.
-
-The daily company check is simpler: it reads each public job list and keeps titles that pass your filter. No AI.
+3. Code merges the results. It drops duplicates, sites that copy other employers' jobs, and roles it has seen before.
+4. Code opens each posting. Closed ones and ones at the wrong level are dropped. Ones it can't read are kept and marked.
+5. The same AI step scores what's left, and the best are prepared as above.
 
 ## The résumé
 
@@ -46,9 +54,11 @@ your own computer or network.
 | `server/net.ts` | Every request to the web, with its safety checks |
 | `server/scheduler.ts`, `work.ts` | Daily and weekly runs, and what's running now |
 | `server/ai/` | Starting Claude Code, filling prompts, the demo's canned answers |
-| `server/jobs/` | Search, job boards, live check, company list, board |
+| `server/autopilot.ts` | What happens by itself after each check, and when it stops |
+| `server/jobs/` | Company check, web search, level and place rules (`fit.ts`), ranking, live check, board |
+| `companies.json` | The employers that come with Rolebook |
 | `server/resume/` | Reading `resume.md`, tailoring and review, Word and print files |
-| `server/outreach.ts` | People and drafted notes |
+| `server/outreach.ts` | People and drafted messages |
 | `server/demo-*.ts` | Made-up data for the demo |
 | `prompts/` | The AI's instructions |
 | `profile.example/` | The made-up profile that setup copies |

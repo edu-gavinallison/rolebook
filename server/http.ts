@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { aiProblem } from './ai/claude.ts';
+import { spentToday } from './autopilot.ts';
 import { hostAllowed, originAllowed, signedIn, signIn } from './auth.ts';
 import { config, ROOT } from './config.ts';
 import { all, get } from './db.ts';
@@ -14,7 +15,7 @@ import { findPeople } from './outreach.ts';
 import { letterDocx, letterHtml, resumeDocx, resumeHtml } from './resume/document.ts';
 import { buildKit, kitFor } from './resume/kit.ts';
 import { parseResume } from './resume/parse.ts';
-import { startCompanyCheck, startSearch } from './scheduler.ts';
+import { startCompanyCheck, startEverything, startSearch } from './scheduler.ts';
 import { createStarterFiles, isProfileFile, loadProfile, parseSettings, PROFILE_FILES, readProfileFile, writeProfileFile, type ProfileFile } from './settings.ts';
 import { listWork, startWork } from './work.ts';
 
@@ -67,10 +68,10 @@ function state() {
   const { settings, resume, problems } = loadProfile();
   const spent = get<{ cost: number; calls: number }>(`SELECT COALESCE(SUM(cost_usd), 0) AS cost, COUNT(*) AS calls FROM runs WHERE created_at > datetime('now', '-30 days')`)!;
   return {
-    demo: config.demo, name: settings.name || resume?.name || '', problems, aiProblem: aiProblem(), claudeAuth: config.claudeAuth, spent,
-    jobs: listJobs(), contacts: listContacts(), companies: listCompanies(settings.sources),
+    demo: config.demo, name: settings.name || resume?.name || '', school: settings.outreach.school, problems, aiProblem: aiProblem(), claudeAuth: config.claudeAuth, spent,
+    jobs: listJobs(), contacts: listContacts(), companyCount: get<{ n: number }>('SELECT COUNT(*) AS n FROM companies WHERE hidden = 0')!.n,
     events: all('SELECT part, level, message, created_at FROM events ORDER BY id DESC LIMIT 40'), work: listWork(),
-    schedule: { weekly: settings.search.weekly, companyCheck: settings.companyCheck, timezone: settings.timezone },
+    schedule: { weekly: settings.search.weekly, companyCheck: settings.companyCheck, autopilot: settings.autopilot, spentToday: spentToday(), timezone: settings.timezone },
   };
 }
 
@@ -137,11 +138,18 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     case 'PATCH contacts/:id': updateContact(id, body); return ok();
     case 'DELETE contacts/:id': deleteContact(id); return ok();
 
+    case 'GET companies': return sendJson(res, { companies: listCompanies(loadProfile().settings.sources) });
     case 'POST companies':
-      if (addCompany(text(body.name) ?? '', body.careers_url || null, true) === 'known') throw new HttpError(409, 'That company is already on the list.');
+      if (addCompany(text(body.name) ?? '', body.careers_url || null, true, true) === 'known') throw new HttpError(409, 'That company is already on the list.');
       return ok();
     case 'DELETE companies/:id': deleteCompany(id); return ok();
 
+    case 'POST everything': { // Without Claude, this still finds jobs.
+      const { settings, problems } = loadProfile();
+      if (problems.length) throw new HttpError(400, `Finish setup first. ${problems[0]}`);
+      startEverything(settings, true).catch(() => {}); // Already running; the page shows it.
+      return ok();
+    }
     case 'POST search': needAi(); void startSearch(); return ok();
     case 'POST company-check': {
       const { settings, problems } = loadProfile();

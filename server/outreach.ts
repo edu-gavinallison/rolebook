@@ -15,11 +15,14 @@ export async function findPeople(jobId: number): Promise<void> {
   const job = jobById(jobId);
   if (!job) throw new Error("That role isn't on the board any more.");
   const o = settings.outreach;
+  // "Support Specialist (Payroll), Remote" is searched as "Support Specialist", because that's what people put on a profile.
+  const plainTitle = job.title.split(/\s*(?:[(|,–]|\s-\s)/)[0].trim() || job.title;
   const answer = await ask<{ people?: any[] }>({
-    kind: 'outreach', model: settings.models.outreach, maxCostUsd: settings.maxCostPerCallUsd, webSearch: true, maxTurns: 12, timeoutMs: 8 * 60_000, about: { job },
+    kind: 'outreach', model: settings.models.outreach, maxCostUsd: settings.maxCostPerCallUsd, webSearch: true, maxTurns: 14, timeoutMs: 8 * 60_000, about: { job },
     // The posting itself isn't included: this step can search the web, so it gets no text written by strangers.
     prompt: fillPrompt('outreach', {
       name: settings.name, about, tone: o.tone || 'Friendly and brief', maxPeople: String(o.maxPeople), noteMaxCharacters: String(o.noteMaxCharacters),
+      queries: bullets([...(o.school ? [`site:linkedin.com/in "${job.company}" "${o.school}"`] : []), `site:linkedin.com/in "${job.company}" "${plainTitle}"`, `site:linkedin.com/in "${job.company}" recruiter`, `${job.company} ${plainTitle} LinkedIn`]),
       job: `${job.title} at ${job.company}${job.location ? `, ${job.location}` : ''}`,
       lookFor: bullets([...(o.school ? [`People who went to ${o.school}`] : []), ...o.lookFor], '- People in the same role or team, then the recruiter'),
     }),
@@ -31,9 +34,10 @@ export async function findPeople(jobId: number): Promise<void> {
     const url = webUrl(p?.url);
     if (!name || !url || known.some((k) => plainText(k.name) === plainText(name) && plainText(k.company) === plainText(job.company))) continue;
     const note = String(p.note ?? '').trim();
-    run('INSERT INTO contacts(job_id, name, title, company, url, why, note, email_draft) VALUES(?, ?, ?, ?, ?, ?, ?, ?)',
-      jobId, name, text(p.title), job.company, url, text(p.why, 600), note ? shorten(note, o.noteMaxCharacters) : null, String(p.email ?? '').trim().slice(0, 2000) || null);
+    run('INSERT INTO contacts(job_id, name, title, company, url, why, note, email_subject, email_draft) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      jobId, name, text(p.title), job.company, url, text(p.why, 600), note ? shorten(note, o.noteMaxCharacters) : null, text(p.subject, 150), String(p.email ?? '').trim().slice(0, 2000) || null);
     added++;
   }
-  log('outreach', added ? `${job.company}: found ${added} ${added === 1 ? 'person' : 'people'} and drafted notes` : `${job.company}: no one could be confirmed from public search results`);
+  run(`UPDATE jobs SET people_looked_at = datetime('now') WHERE id = ?`, jobId);
+  log('outreach', added ? `${job.company}: found ${added} ${added === 1 ? 'person' : 'people'} and drafted messages` : `${job.company}: no one could be confirmed from public search results`);
 }
