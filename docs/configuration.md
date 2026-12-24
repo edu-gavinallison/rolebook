@@ -5,7 +5,9 @@ There are two places to set things:
 - **`profile/`** is about you: `settings.jsonc`, `about.md`, `resume.md`, and optional prompts.
 - **`.env`** is about this computer: how to reach Claude, the port, and who may connect.
 
-`npm run setup` makes both. Git ignores them. You can edit the profile files in any text editor or on the Setup screen.
+`npm run setup` makes both. Git ignores them. The Setup screen fills in the profile files for you: drop in a résumé,
+use the Settings form and answer a few questions. You can also edit them there as text, or in any text editor. The form changes only the
+values you change and keeps your notes. Each save from the app keeps the version before it, such as `resume.backup.md`.
 Changes to them count straight away. After changing `.env`, restart Rolebook.
 
 ## Your settings
@@ -104,6 +106,17 @@ Only roles that score 65 or more are prepared, one for each employer at a time. 
 
 ## Your résumé
 
+The easy way is to drop a PDF, a Word `.docx` or a text file on the Setup screen, or paste the text:
+
+1. Rolebook reads the file on your computer and shows you the text. The file itself isn't kept.
+2. You choose who sorts it into the layout below. Claude gives the best result, for about $0.02, and is sent the text with your
+   contact details. Simple rules do it for free, without sending anything, and need more fixing.
+3. Code compares the result with your original. It lists anything that isn't there word for word, and anything left out.
+4. You check it, change what you like and save.
+
+It can't read scans (pictures of a page), locked PDFs or old `.doc` files. A PDF with two columns works best with Claude. If a link
+shows as a word, such as "LinkedIn", only the word is read, so type the address in.
+
 `profile/resume.md` is your résumé as you want it to look. Every line in it is on every version, in the same order: Rolebook
 rewords lines but doesn't choose between them. So keep it to the length you want to send. The layout:
 
@@ -133,7 +146,7 @@ Rolebook rewords one line at a time. A new line can't be longer than the origina
 
 ## About you
 
-`profile/about.md` is free text. Say what you want, what you're proud of, and what you don't have. "I haven't used Salesforce" is
+The Setup screen asks six questions and puts your answers under headings, in your own words and without AI. The result, `profile/about.md`, is free text. Say what you want, what you're proud of, and what you don't have. "I haven't used Salesforce" is
 useful: it stops the AI from guessing. Leave out anything you wouldn't want sent to Claude.
 
 ## Changing the AI's instructions

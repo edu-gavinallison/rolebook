@@ -2,15 +2,20 @@
 process.env.TEST_DEMO = '1';
 await import('./setup.ts');
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 const { all, get, run } = await import('../server/db.ts');
-const { fillSampleBoard, DEMO_REWRITES, DEMO_SEARCH_ROWS } = await import('../server/demo-data.ts');
+const { fillSampleBoard, DEMO_RESUME_TEXT, DEMO_REWRITES, DEMO_SEARCH_ROWS } = await import('../server/demo-data.ts');
 const { runAutopilot, GOOD_FIT } = await import('../server/autopilot.ts');
 const { runSearch } = await import('../server/jobs/search.ts');
 const { fetchText } = await import('../server/net.ts');
 const { findPeople } = await import('../server/outreach.ts');
 const { buildKit, kitFor } = await import('../server/resume/kit.ts');
+const { checkedDraft, layOutWithClaude, toMarkdown } = await import('../server/resume/layout.ts');
 const { resumeLines } = await import('../server/resume/parse.ts');
+const { config } = await import('../server/config.ts');
+const { loadProfile, writeProfileFile } = await import('../server/settings.ts');
 
 fillSampleBoard();
 
@@ -84,4 +89,16 @@ test('it stops at the daily spending limit', async () => {
   run(`INSERT INTO runs(kind, model, cost_usd) VALUES('rank', 'x', 50)`);
   assert.deepEqual(await runAutopilot(), { ready: 0, people: 0 });
   assert.ok(get(`SELECT 1 FROM events WHERE message LIKE 'Paused for today%'`));
+});
+
+test('setup can be tried in the demo, and no file changes', async () => {
+  const before = fs.readFileSync(path.join(config.exampleDir, 'resume.md'), 'utf8');
+  const draft = checkedDraft(toMarkdown(await layOutWithClaude(DEMO_RESUME_TEXT, loadProfile().settings)), DEMO_RESUME_TEXT);
+  assert.deepEqual([draft.problem, draft.changed, draft.leftOut], [null, [], ['References available on request']], 'one line is left out on purpose, for the check to find');
+  writeProfileFile('resume', draft.markdown);
+  assert.equal(loadProfile().resume!.sections[0].title, 'SUMMARY');
+  await buildKit(5);
+  assert.equal(kitFor(5)!.status, 'ready');
+  assert.ok(kitFor(5)!.kit!.changes.length > 3, 'the canned rewrites still fit');
+  assert.equal(fs.readFileSync(path.join(config.exampleDir, 'resume.md'), 'utf8'), before);
 });

@@ -6,16 +6,19 @@ Rolebook runs on your computer. The people who make it receive nothing: there's 
 
 | Where | What |
 |---|---|
-| `profile/` | Your résumé, notes, settings and any prompts you changed |
+| `profile/` | Your résumé, notes, settings, the version of each before your last save, and any prompts you changed |
 | `data/rolebook.db` | Roles, tailored résumés, drafted messages, people, companies and an activity list |
 | `.env` | Your API key and sign-in token, if you use them |
 
 Git ignores all three. They aren't encrypted, so anyone who can use your account on this computer can read them.
 
+A résumé file you drop in is read in memory on your computer. The file isn't kept. Nothing in it is run, and its links aren't opened.
+
 ## What's sent to Claude
 
 | Step | Sent | Can search the web |
 |---|---|---|
+| Sort your résumé, if you choose Claude for it | The whole text of your résumé, with your name and contact details | No |
 | Plan the search | Roles, level, places, industries, what to avoid, your search notes | No |
 | Search helpers | The same, plus their queries | Yes |
 | Rank | The same, `about.md`, and part of each new posting | No |

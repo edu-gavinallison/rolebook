@@ -25,7 +25,7 @@ export interface Resume {
 /** Markdown marks for bold, italics, code and links, reduced to their text. */
 const plain = (s: string) =>
   s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1').replace(/(\*\*|__|`)(.+?)\1/g, '$2').replace(/(^|\W)[*_](\S(?:.*?\S)?)[*_](?=\W|$)/g, '$1$2').replace(/\s+/g, ' ').trim();
-const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 24) || 'section';
+export const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 24) || 'section';
 
 export function parseResume(md: string): Resume {
   const out: Resume = { name: '', contact: '', sections: [] };

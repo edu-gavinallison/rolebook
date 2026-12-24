@@ -46,36 +46,34 @@ cd rolebook
 npm run demo
 ```
 
-Open <http://localhost:4320>. The demo is a full copy of the app with a made-up person, made-up jobs and canned AI answers.
+Open <http://localhost:4320>. The demo is a full copy of the app with a made-up person, made-up jobs and canned AI answers. You can try the setup steps there too.
 It needs no account and never goes online. Press Ctrl+C to stop it.
 
 ### Use it for your own search
 
-1. Make your own files:
+1. Set it up and start it:
 
    ```bash
    npm run setup
+   npm start
    ```
 
-2. Replace the example details in these three files. They're ignored by git, so they can't be committed by accident.
+2. Open <http://localhost:4321/#/setup> and do three short steps. There are no files to edit:
 
-   | File | What goes in it |
+   | Step | What you do |
    |---|---|
-   | `profile/resume.md` | Your résumé, in a simple [layout](docs/configuration.md#your-résumé) |
-   | `profile/about.md` | A few lines about you and what you want |
-   | `profile/settings.jsonc` | Job titles, places, level, schedule, daily limit |
+   | **Résumé** | Drop in a PDF or Word file, or paste the text. Rolebook sorts it into its own layout, compares every word with your original, and shows you both before saving |
+   | **Settings** | Fill in a form: job titles, places, level, daily time and spending limit |
+   | **About you** | Answer six questions, or write it yourself |
 
    List 5 to 15 job titles. This matters most: with only two or three, few jobs will match.
 
-3. For the AI steps, install [Claude Code](https://code.claude.com/docs), then put an API key in `.env`. An API key is pay
-   as you go. [Claude access](docs/claude-access.md) explains the options and what they cost. Without Claude, Rolebook still
-   finds jobs every day, but doesn't rank them or prepare anything.
+3. For the AI steps, install [Claude Code](https://code.claude.com/docs), put an API key in `.env`, and restart Rolebook. An API key
+   is pay as you go. [Claude access](docs/claude-access.md) explains the options and what they cost. You can set everything up first
+   without it. Without Claude, Rolebook still finds jobs every day, but doesn't rank them or prepare anything.
 
-4. Start it, and open <http://localhost:4321>:
-
-   ```bash
-   npm start
-   ```
+What you save goes into `profile/`, as plain text files you can also edit by hand. Git ignores that folder, so it can't be
+committed by accident.
 
 The Setup screen shows anything that's still missing, including details left over from the example person. When it's
 clear, press **Find and prepare jobs** to start the first run, or wait for the next morning. A full check takes about 15 minutes,
@@ -89,6 +87,7 @@ Rolebook up**, and stop preparing roles for the day at a limit you choose. It st
 
 | Step | About |
 |---|---|
+| Sorting your résumé, once. There's a free way too | $0.02 |
 | Ranking 25 new roles | $0.09 |
 | One role prepared: résumé, review, people and messages | $0.27 |
 | The weekly web search | $0.20 |
@@ -99,7 +98,7 @@ has more ways to keep it low.
 
 ## Configuration
 
-Everything about your search is in `profile/settings.jsonc`, with a note beside each option. The
+Most options are in Settings on the Setup screen. All of them are in `profile/settings.jsonc`, with a note beside each one. The
 [configuration guide](docs/configuration.md) covers all of it, including how to change the AI's instructions, which are
 plain Markdown files in [`prompts/`](prompts).
 

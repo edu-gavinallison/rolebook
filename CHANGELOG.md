@@ -6,6 +6,7 @@ Changes people will notice, newest first. Versions follow [Semantic Versioning](
 
 First public version.
 
+- Setup inside the app: drop in a PDF or Word résumé, fill in a settings form, and answer six questions about yourself
 - Daily check of more than 2,100 employers' public job lists on Greenhouse, Lever and Ashby, plus any you add
 - Made for new graduates breaking into tech, with settings for other fields
 - Early-career jobs by default: senior titles and postings that ask for too much experience are left out

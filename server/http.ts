@@ -2,11 +2,13 @@
 import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
+import { aboutFromAnswers, QUESTIONS } from './about.ts';
 import { aiProblem } from './ai/claude.ts';
 import { spentToday } from './autopilot.ts';
 import { hostAllowed, originAllowed, signedIn, signIn } from './auth.ts';
 import { config, ROOT } from './config.ts';
 import { all, get } from './db.ts';
+import { DEMO_RESUME_TEXT } from './demo-data.ts';
 import { addCompany, deleteCompany, listCompanies } from './jobs/companies.ts';
 import { toJobRow, text } from './jobs/format.ts';
 import { checkPosting, saveVerdict } from './jobs/livecheck.ts';
@@ -14,9 +16,12 @@ import { addJobs, deleteContact, deleteJob, jobById, listContacts, listJobs, upd
 import { findPeople } from './outreach.ts';
 import { letterDocx, letterHtml, resumeDocx, resumeHtml } from './resume/document.ts';
 import { buildKit, kitFor } from './resume/kit.ts';
+import { checkedDraft, layOutByRules, layOutWithClaude, toMarkdown } from './resume/layout.ts';
 import { parseResume } from './resume/parse.ts';
+import { checkLength, MOST_FILE_BYTES, readResumeFile, tidy } from './resume/read.ts';
 import { startCompanyCheck, startEverything, startSearch } from './scheduler.ts';
-import { createStarterFiles, isProfileFile, loadProfile, parseSettings, PROFILE_FILES, readProfileFile, writeProfileFile, type ProfileFile } from './settings.ts';
+import { saveSettingsForm, settingsForm } from './settings-edit.ts';
+import { fileStatus, isProfileFile, loadProfile, parseSettings, PROFILE_FILES, readProfileFile, writeProfileFile, type ProfileFile } from './settings.ts';
 import { listWork, startWork } from './work.ts';
 
 const WEB = path.join(ROOT, 'web');
@@ -45,17 +50,22 @@ function send(res: ServerResponse, status: number, type: string, body: string | 
 }
 const sendJson = (res: ServerResponse, body: unknown, status = 200) => send(res, status, 'application/json; charset=utf-8', JSON.stringify(body));
 
-async function readBody(req: IncomingMessage): Promise<Record<string, any>> {
-  // A form on another site can't send this type without the browser asking us first, and we never say yes.
-  if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'Send JSON.');
+/** The bytes of a request. A form on another site can't send these types without the browser asking us first, and we never say yes. */
+async function readBytes(req: IncomingMessage, type: string, most: number, tooLong: string): Promise<Buffer> {
+  if ((req.headers['content-type'] ?? '').split(';')[0].trim() !== type) throw new HttpError(415, `Send ${type}.`);
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
-    if ((size += c.length) > 1_000_000) throw new HttpError(413, "That's too long.");
+    if ((size += c.length) > most) throw new HttpError(413, tooLong);
     chunks.push(c as Buffer);
   }
+  return Buffer.concat(chunks);
+}
+
+async function readBody(req: IncomingMessage): Promise<Record<string, any>> {
+  const bytes = await readBytes(req, 'application/json', 1_000_000, "That's too long.");
   try {
-    const v = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    const v = JSON.parse(bytes.toString('utf8') || '{}');
     if (v && typeof v === 'object' && !Array.isArray(v)) return v;
   } catch {
     /* Reported below. */
@@ -103,6 +113,8 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (!found) throw new HttpError(404, "That role isn't on the board any more.");
     return found;
   };
+  if (route === 'POST resume-file') // The one request that carries a file. It's read in memory and never kept.
+    return sendJson(res, { text: readResumeFile(await readBytes(req, 'application/octet-stream', MOST_FILE_BYTES, 'That file is larger than 5 MB. Copy the text and paste it instead.')) });
   const body = req.method === 'GET' ? {} : await readBody(req);
   const ok = (extra: object = {}) => sendJson(res, { ok: true, ...extra });
 
@@ -158,7 +170,20 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       return ok();
     }
 
-    case 'POST setup': return ok({ made: config.demo ? [] : createStarterFiles() });
+    case 'GET setup': return sendJson(res, {
+      files: Object.fromEntries((['resume', 'settings', 'about'] as const).map((f) => [f, { status: fileStatus(f), text: fileStatus(f) === 'example' ? '' : readProfileFile(f) ?? '' }])),
+      form: settingsForm(config.demo), questions: QUESTIONS, sample: config.demo ? DEMO_RESUME_TEXT : null,
+    });
+    case 'PATCH settings': saveSettingsForm(body, config.demo); return ok();
+    case 'POST about-draft': return sendJson(res, { text: aboutFromAnswers(body) });
+    case 'POST resume-layout': {
+      const original = tidy(checkLength(String(body.text ?? '')));
+      if (!original) throw new HttpError(400, 'Add your résumé first.');
+      if (body.with === 'claude' && aiProblem()) throw new HttpError(400, aiProblem()!);
+      const draft = body.with === 'claude' ? await layOutWithClaude(original, loadProfile().settings) : layOutByRules(original);
+      return sendJson(res, { original, ...checkedDraft(toMarkdown(draft), original) });
+    }
+    case 'POST resume-check': return sendJson(res, checkedDraft(String(body.markdown ?? ''), checkLength(String(body.original ?? ''))));
     case 'GET files/:id':
       if (!isProfileFile(idText)) break;
       return sendJson(res, { name: PROFILE_FILES[idText], text: readProfileFile(idText) ?? '' });

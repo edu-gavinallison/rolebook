@@ -57,7 +57,8 @@ your own computer or network.
 | `server/autopilot.ts` | What happens by itself after each check, and when it stops |
 | `server/jobs/` | Company check, web search, level and place rules (`fit.ts`), ranking, live check, board |
 | `companies.json` | The employers that come with Rolebook |
-| `server/resume/` | Reading `resume.md`, tailoring and review, Word and print files |
+| `server/resume/` | Reading PDF and Word files, sorting them into `resume.md`, tailoring and review, Word and print files |
+| `server/settings-edit.ts` | Changing one setting without touching the rest of the file |
 | `server/outreach.ts` | People and drafted messages |
 | `server/demo-*.ts` | Made-up data for the demo |
 | `prompts/` | The AI's instructions |

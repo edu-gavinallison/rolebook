@@ -48,3 +48,38 @@ export const demoBoards: GetJson = async (url) => {
     { title: 'Senior Director of Sales', absolute_url: `https://example.com/jobs/${board}-sales`, location: { name }, first_published: new Date().toISOString() },
   ] } };
 };
+
+/** Alex's résumé as it comes out of a PDF: broken lines, tabs before dates, and a last line that needs a home. */
+export const DEMO_RESUME_TEXT = `Alex Rivera
+Denver, CO | alex.rivera@example.com | example.com/alex
+
+SUMMARY
+Organizer who turns messy requests into clear steps, and checks that the fix worked.
+
+EDUCATION
+Lakeview State University (made up) | B.A. in Psychology | Denver, CO\tMay 2026
+
+EXPERIENCE
+University Help Desk | Support Assistant | Denver, CO\tAug 2025 – Present
+• Answered about 40 support requests a week and wrote up the 12 most common fixes as
+short guides
+• Helped the team move its ticket reports from paper forms to a shared spreadsheet with
+weekly charts
+• Interviewed 9 staff members about slow requests and mapped the steps that caused the
+delays
+
+Riverside Food Bank | Operations Volunteer | Denver, CO\tJan 2024 – May 2025
+• Built an Excel sheet that tracks deliveries from 14 partner stores and flags the late ones
+• Trained 6 new volunteers on the sign-in and sorting process
+
+PROJECTS
+Course Planner | Class project\tJan 2026 – Apr 2026
+• Wrote SQL queries and a small Python script that find schedule clashes in a sample of
+300 courses
+• Presented the results to a panel of 3 instructors and answered their questions
+
+SKILLS
+Tools: Excel, SQL, Python, Google Sheets, Jira
+Strengths: Planning, Interviewing, Writing guides, Presenting
+
+References available on request`;

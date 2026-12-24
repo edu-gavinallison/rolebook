@@ -114,7 +114,11 @@ export const PROFILE_FILES = { settings: 'settings.jsonc', about: 'about.md', re
 export type ProfileFile = keyof typeof PROFILE_FILES;
 export const isProfileFile = (f: string): f is ProfileFile => Object.hasOwn(PROFILE_FILES, f);
 
+/** What was saved in the demo. It's kept in memory, so the demo never changes a file and starts fresh each time. */
+const demoFiles = new Map<ProfileFile, string>();
+
 export function readProfileFile(file: ProfileFile): string | null {
+  if (config.demo && demoFiles.has(file)) return demoFiles.get(file)!;
   try {
     return fs.readFileSync(path.join(config.profileDir, PROFILE_FILES[file]), 'utf8');
   } catch {
@@ -123,9 +127,23 @@ export function readProfileFile(file: ProfileFile): string | null {
 }
 
 export function writeProfileFile(file: ProfileFile, text: string) {
-  if (config.demo) throw new Error("The demo's files can't be changed. Run npm run setup to make your own.");
+  if (config.demo) return void demoFiles.set(file, text);
   fs.mkdirSync(config.profileDir, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(path.join(config.profileDir, PROFILE_FILES[file]), text, { mode: 0o600 });
+  const target = path.join(config.profileDir, PROFILE_FILES[file]);
+  const before = readProfileFile(file);
+  // The version before each save is kept beside the file, such as resume.backup.md.
+  if (before?.trim() && before !== text && before !== exampleFile(file)) {
+    const { dir, name, ext } = path.parse(target);
+    fs.writeFileSync(path.join(dir, `${name}.backup${ext}`), before, { mode: 0o600 });
+  }
+  fs.writeFileSync(target, text, { mode: 0o600 });
+}
+
+export const exampleFile = (file: ProfileFile) => fs.readFileSync(path.join(config.exampleDir, PROFILE_FILES[file]), 'utf8');
+/** Whether a file is there, and whether it's yours or still the made-up example. */
+export function fileStatus(file: ProfileFile): 'missing' | 'example' | 'yours' {
+  const text = readProfileFile(file);
+  return !text?.trim() ? 'missing' : !config.demo && text === exampleFile(file) ? 'example' : 'yours';
 }
 
 /** Copy any starter file that's missing. Never overwrites one that exists. */
@@ -143,20 +161,25 @@ export function createStarterFiles(): string[] {
 }
 
 /** Settings that describe the example person, where a leftover would quietly give you someone else's results. */
-const PERSONAL = ['search.roles', 'search.locations', 'search.notes', 'alreadySettled', 'outreach.school'];
+export const PERSONAL: Record<string, string> = {
+  'search.roles': 'job titles', 'search.locations': 'places', 'search.notes': 'anything else about the job', alreadySettled: 'things already decided', 'outreach.school': 'your school',
+};
+export const valueAt = (s: any, key: string) => key.split('.').reduce((v, k) => v?.[k], s);
 
+const STILL: Record<string, string> = { 'settings.jsonc': 'Your settings are', 'about.md': '"About you" is', 'resume.md': 'Your résumé is' };
 /** What is still there from the made-up example, in words that say where to look. */
 function exampleLeftovers(files: Record<string, string>, settings: Settings): string[] {
-  const at = (s: any, key: string) => JSON.stringify(key.split('.').reduce((v, k) => v[k], s));
+  const at = (s: any, key: string) => JSON.stringify(valueAt(s, key));
   const linesOf = (md: string) => md.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^##? /.test(l));
   return Object.entries(files).flatMap(([name, mine]) => {
     const example = fs.readFileSync(path.join(config.exampleDir, name), 'utf8');
     if (!mine.trim()) return []; // Already reported as missing.
-    if (mine === example) return [`${name} is still the made-up example. Replace it with your own details.`];
+    if (mine === example) return [`${STILL[name]} still the made-up example. Add your own.`];
     if (name === 'settings.jsonc') {
       const theirs = parseSettings(example).settings;
-      const left = PERSONAL.filter((key) => at(settings, key) === at(theirs, key));
-      return left.length ? [`settings.jsonc still has the example person's details in: ${left.join(', ')}. Change them, or clear the ones you don't need.`] : [];
+      const left = Object.keys(PERSONAL).filter((key) => at(settings, key) === at(theirs, key));
+      if (left.join() === 'search.roles') return []; // Someone may want exactly these job titles.
+      return left.length ? [`Settings still have the example person's details in: ${left.map((k) => PERSONAL[k]).join(', ')}. Change them, or clear the ones you don't need.`] : [];
     }
     const theirs = new Set(linesOf(example));
     const left = linesOf(mine).filter((l) => theirs.has(l));
@@ -176,18 +199,18 @@ export function loadProfile(): Profile {
   const settingsText = readProfileFile('settings');
   const about = readProfileFile('about') ?? '';
   const resumeText = readProfileFile('resume') ?? '';
-  const { settings, problems } = settingsText == null ? { settings: structuredClone(DEFAULTS), problems: ['settings.jsonc is missing. Run npm run setup, or press "Create starter files".'] } : parseSettings(settingsText);
+  const { settings, problems } = settingsText == null ? { settings: structuredClone(DEFAULTS), problems: ['Your settings are missing. Fill in Settings on the Setup screen.'] } : parseSettings(settingsText);
   if (settings.timezone === 'auto') settings.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let resume: Resume | null = null;
   try {
-    if (!resumeText.trim()) throw new Error('resume.md is missing or empty.');
+    if (!resumeText.trim()) throw new Error('Your résumé is missing. Add it on the Setup screen.');
     resume = parseResume(resumeText);
   } catch (e) {
     problems.push((e as Error).message);
   }
-  if (!about.trim()) problems.push('about.md is missing or empty. Write a few lines about yourself and what you want.');
-  if (settingsText != null && !settings.name) problems.push('settings.jsonc: "name" is empty.');
-  if (settingsText != null && !settings.search.roles.length) problems.push('settings.jsonc: "search.roles" is empty, so there is nothing to search for.');
+  if (!about.trim()) problems.push('"About you" is empty. Answer a few questions on the Setup screen, or write it yourself.');
+  if (settingsText != null && !settings.name) problems.push('Settings: add your name.');
+  if (settingsText != null && !settings.search.roles.length) problems.push('Settings: add the job titles you want, or there is nothing to search for.');
   if (!config.demo) {
     // Starter files are a made-up person. Searching or building a résumé with their details would be worse than stopping.
     problems.push(...exampleLeftovers({ 'settings.jsonc': settingsText ?? '', 'about.md': about, 'resume.md': resumeText }, settings));

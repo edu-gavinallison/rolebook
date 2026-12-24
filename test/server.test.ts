@@ -109,3 +109,12 @@ test('a token works only on the sign-in page, where guesses are counted', () => 
 test('the database and its side files are private, even in a folder that is not', { skip: process.platform === 'win32' }, () => {
   for (const f of ['rolebook.db', 'rolebook.db-wal', 'rolebook.db-shm']) assert.equal(fs.statSync(path.join(config.dataDir, f)).mode & 0o077, 0, f);
 });
+
+test('a résumé can be uploaded only by the app itself, and is not kept', async () => {
+  const send = (headers: Record<string, string>) => ask('/api/resume-file', { method: 'POST', body: 'A made-up résumé with enough words in it to count as one, for this test.', headers });
+  assert.equal((await send({})).status, 415, 'a form cannot send it');
+  assert.equal((await send({ 'content-type': 'application/octet-stream', origin: 'https://evil.example' })).status, 403);
+  const ok = await send({ 'content-type': 'application/octet-stream' });
+  assert.match(JSON.parse(ok.body).text, /enough words/);
+  assert.equal(JSON.parse((await ask('/api/setup')).body).files.resume.status, 'missing');
+});

@@ -1,6 +1,8 @@
 // The Rolebook app: plain JavaScript, no build step. Every piece of text is added as text, never as HTML, so nothing
 // copied from a posting can act as part of the page.
 
+import { setupScreen } from './setup.js';
+
 const $ = (id) => document.getElementById(id);
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -75,7 +77,7 @@ let seen = '';
 async function call(path, method = 'GET', body) {
   let res;
   try {
-    res = await fetch(`/api/${path}`, { method, headers: body || method !== 'GET' ? { 'content-type': 'application/json' } : {}, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) });
+    res = await fetch(`/api/${path}`, { method, headers: method === 'GET' ? {} : { 'content-type': body instanceof Blob ? 'application/octet-stream' : 'application/json' }, body: method === 'GET' ? undefined : body instanceof Blob ? body : JSON.stringify(body ?? {}) });
   } catch {
     throw new Error("Rolebook isn't answering. Check that it's still running.");
   }
@@ -415,52 +417,6 @@ async function companiesScreen() {
   ];
 }
 
-// ───────── Setup ─────────
-
-const FILES = { about: ['About you', 'What you want, and what you\'re proud of.'], resume: ['Résumé', 'Your résumé, as you want it to look. Every line here is on every version.'], settings: ['Settings', 'Roles, places, schedule, models and outreach rules.'] };
-let openFile = 'about';
-async function setupScreen() {
-  const file = await call(`files/${openFile}`);
-  const box = h('textarea', { id: 'file', class: 'code', value: file.text, spellcheck: openFile !== 'settings', readOnly: state.demo, oninput: () => (box.dataset.changed = '1') });
-  const error = h('p', { class: 'bad field', role: 'alert' });
-  leaving = () => !box.dataset.changed || confirm('Leave without saving your changes?');
-  const switchTo = (f) => {
-    if (!leaving()) return;
-    openFile = f;
-    delete box.dataset.changed;
-    draw();
-  };
-  const missing = state.problems.some((p) => /missing/.test(p));
-  const { spent } = state;
-  return [
-    head('Setup', state.demo ? 'This is the example profile. To make your own, stop the demo and run npm run setup.' : 'These are plain files in your profile folder. Edit them here or in any text editor.'),
-    h('div', { class: 'split' },
-      h('section', { class: 'card' },
-        h('div', { class: 'tabs', role: 'group', 'aria-label': 'File to edit' }, Object.entries(FILES).map(([f, [label]]) => h('button', { 'aria-pressed': String(f === openFile), onclick: () => switchTo(f) }, label))),
-        h('label', { htmlFor: 'file' }, file.name), h('p', { class: 'quiet small' }, FILES[openFile][1]), h('div', { class: 'field' }, box), error,
-        !state.demo && h('div', { class: 'row field' }, h('button', { class: 'primary', onclick: async () => {
-          try {
-            error.textContent = '';
-            await call(`files/${openFile}`, 'PUT', { text: box.value });
-            delete box.dataset.changed;
-            box.blur();
-            toast('Saved.');
-            await refresh(true);
-          } catch (e) {
-            error.textContent = e.message;
-          }
-        } }, 'Save'))),
-      h('div', { class: 'stack' },
-        card(state.problems.length ? 'Still to do' : 'You\'re set up', state.problems.length ? h('ul', { class: 'checks' }, state.problems.map((p) => h('li', {}, h('span', {}, p)))) : h('p', { class: 'quiet' }, 'Press "Find and prepare jobs" on Today to start. After that, Rolebook does it each morning.'),
-          missing && !state.demo && h('div', { class: 'row field' }, h('button', { class: 'primary', onclick: () => act(() => call('setup', 'POST'), 'Starter files are ready to edit.') }, 'Create starter files'))),
-        card('Claude', state.demo ? h('p', {}, 'The demo uses canned answers and never contacts Claude.') : [
-          h('p', { class: state.aiProblem ? 'warn' : '' }, state.aiProblem ?? (state.claudeAuth === 'api-key' ? 'Using the API key in your .env file.' : 'Using the account you signed in to Claude Code with.')),
-          h('p', { class: 'quiet field' }, spent.calls ? `${count(spent.calls, 'call')} in the last 30 days, about $${spent.cost.toFixed(2)} at API prices.` : 'No calls in the last 30 days.'),
-          state.schedule.companyCheck.enabled && state.schedule.autopilot.enabled && h('p', { class: 'quiet field' }, `Used by itself each day to rank and prepare roles, until the day's total reaches $${state.schedule.autopilot.maxCostPerDayUsd.toFixed(2)}. Change this under "autopilot" in Settings.`)]),
-        card('Your data', h('p', { class: 'quiet' }, 'Everything is stored on this computer, in the data and profile folders.'), h('div', { class: 'row field' }, h('a', { class: 'button', href: '/api/export' }, 'Download my board'))))),
-  ];
-}
-
 // ───────── moving around ─────────
 
 const NAV = [['', 'today', 'Today'], ['board', 'board', 'Board'], ['people', 'people', 'People'], ['companies', 'companies', 'Companies'], ['setup', 'setup', 'Setup']];
@@ -476,7 +432,7 @@ async function draw(moved = false) {
   const [page, arg] = route();
   let view;
   try {
-    view = page === 'board' ? boardScreen(arg) : page === 'role' ? await roleScreen(arg) : page === 'people' ? peopleScreen() : page === 'companies' ? await companiesScreen() : page === 'setup' ? await setupScreen() : todayScreen();
+    view = page === 'board' ? boardScreen(arg) : page === 'role' ? await roleScreen(arg) : page === 'people' ? peopleScreen() : page === 'companies' ? await companiesScreen() : page === 'setup' ? await setupScreen({ h, call, card, head, toast, refresh, count, state, redraw: () => draw(), beforeLeaving: (check) => (leaving = check) }) : todayScreen();
   } catch (e) {
     view = [head('That page isn\'t here', e.message), h('a', { class: 'button', href: '#/board' }, 'Go to the board')];
   }

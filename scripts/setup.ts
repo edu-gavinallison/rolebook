@@ -26,7 +26,8 @@ if (ai) todo.push(ai);
 
 const { autopilot, search } = loadProfile().settings;
 const cost = autopilot.enabled || search.weekly.enabled
-  ? `\nGood to know: once it's set up, Rolebook uses Claude by itself, up to $${autopilot.maxCostPerDayUsd} a day for preparing applications${search.weekly.enabled ? ', plus a weekly web search' : ''}. To change that, see "autopilot" and "weekly" in profile/settings.jsonc.`
+  ? `\nGood to know: once it's set up, Rolebook uses Claude by itself, up to $${autopilot.maxCostPerDayUsd} a day for preparing applications${search.weekly.enabled ? ', plus a weekly web search' : ''}. To change that, see "Each day" in Settings on the Setup screen.`
   : '';
 
-console.log(todo.length ? `\nStill to do:\n${todo.map((t) => `  • ${t}`).join('\n')}\n\nThen run: npm start\n${cost}` : `\nAll set. Run: npm start\n${cost}`);
+const page = `http://localhost:${config.port}/#/setup`;
+console.log(todo.length ? `\nNext: run npm start, then open ${page}\nYou can drop in your résumé, fill in your settings and answer a few questions there. No files to edit.\n\nStill to do:\n${todo.map((t) => `  • ${t}`).join('\n')}\n${cost}` : `\nAll set. Run: npm start\n${cost}`);
