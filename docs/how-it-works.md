@@ -9,7 +9,7 @@ Rolebook is one Node.js program: a small web server, a set of background steps a
    what it dropped, so nothing is read twice.
 3. An AI step scores what's left, 25 at a time and up to 100 a run, newest first. Roles under 40 are dropped. The rest wait on the New jobs page.
 4. The best few are prepared: a résumé, then people and messages. If a posting turns out to be closed or unreadable, the next
-   best takes its place.
+   best takes its place. One that failed is tried again over the next few days.
 5. It stops at your daily limit. When an employer takes a posting down, a new job moves to Closed, and one on your board is marked "Posting closed".
 
 ## The weekly web search
@@ -24,7 +24,7 @@ Rolebook is one Node.js program: a small web server, a set of background steps a
 
 1. The posting is checked again. If it has closed, nothing is made.
 2. One AI call suggests new wording for some lines, by line ID.
-3. Code refuses a line that is longer than the original, adds a number or a link, uses a word you ruled out, or changes a skills list
+3. Code refuses a line that is longer than the original, adds or changes a number, adds a link, uses a word you ruled out, or changes a skills list
    beyond its order.
 4. A separate AI call compares every remaining line with its original.
 5. Lines that failed go back once, with the reason, and are reviewed again.

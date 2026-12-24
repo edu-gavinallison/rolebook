@@ -18,8 +18,8 @@ toward tech. You can point it at another field, or [more senior jobs](docs/confi
 
 While Rolebook is running, this happens every morning:
 
-1. **Finds jobs.** It reads the public job lists of more than 2,100 employers and keeps new roles with your titles, in your places,
-   at your level. This is plain code and costs nothing. Once a week, AI helpers also search the wider web.
+1. **Finds jobs.** It reads employers' public job lists, from a list of more than 2,100, and keeps new roles with your titles, in
+   your places, at your level. This is plain code and costs nothing. Employers with no match for you in a month are read less often. Once a week, AI helpers also search the wider web.
 2. **Ranks them.** An AI step reads each new posting, scores how well it fits you from 0 to 100, and says why. Poor fits are
    dropped.
 3. **Prepares the best three.** For each one:
@@ -48,7 +48,8 @@ npm run demo
 ```
 
 Open <http://localhost:4320>. The demo is a full copy of the app with a made-up person, made-up jobs and canned AI answers. You can try the setup steps there too.
-It needs no account and never goes online. Press Ctrl+C to stop it.
+It needs no account and never goes online. Press Ctrl+C to stop it. If something else already uses that port, pick another, such as
+`PORT=4330 npm run demo` on a Mac or Linux.
 
 ### Use it for your own search
 
@@ -69,8 +70,8 @@ It needs no account and never goes online. Press Ctrl+C to stop it.
 
    List 5 to 15 job titles. This matters most: with only two or three, few jobs will match.
 
-3. For the AI steps, install [Claude Code](https://code.claude.com/docs), put an API key in `.env`, and restart Rolebook. An API key
-   is pay as you go. [Claude access](docs/claude-access.md) explains the options and what they cost. You can set everything up first
+3. For the AI steps, connect Claude. The Setup screen lists the steps: install [Claude Code](https://code.claude.com/docs), put an API
+   key in the file named `.env`, and restart Rolebook. An API key works like a password, and is pay as you go. [Claude access](docs/claude-access.md) explains the options and what they cost. You can set everything up first
    without it. Without Claude, Rolebook still finds jobs every day, but doesn't rank them or prepare anything.
 
 What you save goes into `profile/`, as plain text files you can also edit by hand. Git ignores that folder, so it can't be
@@ -84,7 +85,7 @@ running and your computer is awake.
 ### What it costs
 
 Rolebook is free, and so is finding jobs. The AI steps use Claude, which you pay for. **They run by themselves once you've set
-Rolebook up**, and stop preparing roles for the day at a limit you choose. It starts at $2. In our own small tests, at API prices:
+Rolebook up**, and stop preparing roles for the day at a limit you choose. It starts at $2. In my own small tests, at API prices:
 
 | Step | About |
 |---|---|
@@ -159,8 +160,8 @@ search and finding people, may use Claude's web search. The others have no tools
 
 ## Roadmap
 
-Ideas, not promises: more job sources that allow it, other AI providers, your own Word template, import from an existing
-résumé, and an installer. [Contributing](CONTRIBUTING.md) explains how to help.
+Ideas, not promises: more job sources that allow it, other AI providers, your own Word template, and an
+installer. [Contributing](CONTRIBUTING.md) explains how to help.
 
 ## Help and security
 
@@ -169,7 +170,7 @@ details out. Report security problems privately, as described in [SECURITY.md](S
 
 ## License and credits
 
-[MIT](LICENSE). Made by Gavin Allison. The icon was drawn for this project. The app uses fonts already on your computer and
+[MIT](LICENSE). Made by Gavin Allison with the help of Claude Code, as the commits show. The icon was drawn for this project. The app uses fonts already on your computer and
 includes no one else's code or images.
 
 Rolebook runs Claude Code but isn't made or endorsed by Anthropic. It isn't connected to other projects named Rolebook.
