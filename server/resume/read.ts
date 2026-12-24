@@ -116,7 +116,13 @@ export function checkLength(text: string): string {
 
 function plainText(b: Buffer): string {
   const wide = b[0] === 0xff && b[1] === 0xfe;
-  const text = new TextDecoder(wide ? 'utf-16le' : 'utf-8', { fatal: !wide }).decode(b);
-  if (text.includes('\0')) throw new Error('Use a PDF, a Word .docx or a text file, or paste the text instead.');
+  const wrongKind = "This isn't a PDF, Word or text file. Use one of those, or copy the text and paste it instead.";
+  let text: string;
+  try {
+    text = new TextDecoder(wide ? 'utf-16le' : 'utf-8', { fatal: !wide }).decode(b);
+  } catch {
+    throw new Error(wrongKind);
+  }
+  if (text.includes('\0')) throw new Error(wrongKind);
   return text;
 }

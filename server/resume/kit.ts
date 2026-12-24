@@ -37,7 +37,14 @@ interface Review {
   missed?: unknown;
 }
 
-const numbers = (s: string) => new Set((s.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(/,/g, '')));
+const WORDS = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ');
+const AMOUNTS = /\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|dozen|hundred|thousand|million|half|halved|doubled?|tripled?|twice)s?\b/gi;
+/** Every amount in a line with what it counts in, so 40, 40%, $40 and 40+ are four different claims. */
+function numbers(s: string): Set<string> {
+  const digits = [...s.matchAll(/(\$\s?)?(\d+(?:[.,]\d+)*)(\s?%|\s?percent\b|\+|[km]\b)?/gi)].map(([, money, n, unit = '']) => `${money ? '$' : ''}${n.replace(/,/g, '')}${/%|percent/i.test(unit) ? '%' : unit.trim().toLowerCase()}`);
+  const words = [...s.matchAll(AMOUNTS)].map(([, w]) => (WORDS.includes(w.toLowerCase()) ? String(WORDS.indexOf(w.toLowerCase())) : w.toLowerCase()));
+  return new Set([...digits, ...words]);
+}
 const listOf = (v: unknown, max = 15) => [...new Set((Array.isArray(v) ? v : []).map((x) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)).filter(Boolean))].slice(0, max);
 const forbidden = (s: string, neverSay: string[]) => neverSay.find((w) => w.trim() && s.toLowerCase().includes(w.trim().toLowerCase()));
 
@@ -50,7 +57,7 @@ export function lineProblem(line: Line, after: string, neverSay: string[]): stri
   }
   if (after.length > line.text.length) return `It ran ${after.length - line.text.length} characters over the original`;
   const known = numbers(line.text);
-  const added = [...numbers(after)].filter((n) => !known.has(n));
+  const added = [...numbers(after)].filter((n) => !known.has(n) && !known.has(`${n}+`)); // "60+" may become "60", never the other way round.
   if (added.length) return `It has a number the original doesn't: ${added.join(', ')}`;
   if (/https?:|www\.|\S@\S/i.test(after) && !/https?:|www\.|\S@\S/i.test(line.text)) return 'It added a link or an address';
   const word = forbidden(after, neverSay);

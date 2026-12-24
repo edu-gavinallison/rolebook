@@ -160,8 +160,8 @@ export function layOutByRules(original: string): Draft {
       else if (!bullet && blank && (!entry || entry.lines.length) && !inSkills && l.length < 90 && !/[.]$/.test(l) && !/summary|profile|objective|about/i.test(section.title)) section.entries.push((entry = { heading: parts(l), lines: [] }));
       else {
         if (!entry) section.entries.push((entry = { heading: [], lines: [] }));
-        if (!bullet && !blank && entry.heading.length && !entry.lines.length && l.length < 60 && !/[.;:]/.test(l)) entry.heading.splice(DATES.test(entry.heading.at(-1)!) ? -1 : entry.heading.length, 0, ...parts(l));
-        else entry.lines.push({ bullet: bullet || inSkills || /experience|project|education|activit/i.test(section.title), text });
+        if (!bullet && !blank && entry.heading.length && !entry.lines.length && mayBeTitle(l, entry.heading)) entry.heading.splice(DATES.test(entry.heading.at(-1)!) ? -1 : entry.heading.length, 0, ...parts(l));
+        else entry.lines.push({ bullet: bullet || inSkills || /experience|project|education|activit|leadership|volunteer/i.test(section.title), text });
       }
     }
     previous = l;
@@ -170,6 +170,8 @@ export function layOutByRules(original: string): Draft {
   }
   return cleanDraft(d);
 }
+/** A job title under its employer's name, rather than the first thing you did there. Not every PDF keeps its bullet marks. */
+const mayBeTitle = (l: string, heading: string[]) => heading.filter((x) => !DATES.test(x)).length < 2 && l.length < 60 && !/[.;:$%]|\d/.test(l) && !/^(?!Registered|Certified|Licensed)\p{Lu}\p{Ll}+ed /u.test(l);
 const parts = (l: string) => l.split(/\t|\s*\|\s*/).map((x) => x.trim().replace(/[,–—-]$/, '').trim()).filter(Boolean);
 
 // ───────── with Claude ─────────

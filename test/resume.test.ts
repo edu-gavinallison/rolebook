@@ -6,7 +6,7 @@ import test from 'node:test';
 import zlib from 'node:zlib';
 import { config } from '../server/config.ts';
 import { resumeDocx, resumeHtml } from '../server/resume/document.ts';
-import { checkDraft } from '../server/resume/kit.ts';
+import { checkDraft, lineProblem } from '../server/resume/kit.ts';
 import { parseResume, resumeLines, withChanges } from '../server/resume/parse.ts';
 
 const resume = parseResume(fs.readFileSync(path.join(config.exampleDir, 'resume.md'), 'utf8'));
@@ -35,6 +35,7 @@ test('code refuses rewrites that add anything', () => {
   const refused = (id: string, value: string) => checkDraft(resume, { [id]: value }, ['expert']).refused[id];
   assert.match(refused('experience.1.2', `${original} and more`), /over the original/);
   assert.match(refused('experience.1.2', 'Helped move 25 ticket reports to a shared spreadsheet'), /number the original doesn't: 25/);
+  assert.match(refused('experience.1.2', 'Helped move hundreds of ticket reports to a spreadsheet'), /hundred/);
   assert.match(refused('experience.1.2', 'Moved reports to example www.example.com'), /link/);
   assert.match(refused('experience.1.2', 'Expert in moving ticket reports to a spreadsheet'), /rule out/);
   assert.match(refused('skills.1.1', 'Excel, SQL, Python, Google Sheets, Tableau'), /not added, removed or renamed/);
@@ -49,6 +50,13 @@ test('fair rewrites pass, and unknown or unchanged lines are ignored', () => {
   const next = withChanges(resume, changes);
   assert.equal(resumeLines(resume).find((l) => l.id === 'experience.1.2')?.text, original, 'the original is left alone');
   assert.notEqual(resumeLines(next).find((l) => l.id === 'experience.1.2')?.text, original);
+});
+
+test('a number may not come back as a different claim', () => {
+  const before = 'Answered about 40 support requests a week, trained 60+ people and saved $1,800 over two years';
+  const line = { id: 'x', kind: 'line', text: before } as unknown as Parameters<typeof lineProblem>[0];
+  for (const after of ['Cut support requests by 40%', 'Cut support requests by 40 percent', 'Answered 40+ requests a week', 'Led a dozen people', 'Saved $40 a week', 'Doubled support speed']) assert.match(lineProblem(line, after, [])!, /number/, after);
+  for (const after of ['Answered 40 support requests a week', 'Trained 60 people', 'Saved $1,800 in 2 years', 'Trained 60+ people over two years']) assert.equal(lineProblem(line, after, []), null, after);
 });
 
 /** Read our own .docx back, checking sizes and checksums on the way. */

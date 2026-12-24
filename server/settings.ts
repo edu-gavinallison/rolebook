@@ -164,6 +164,9 @@ export function createStarterFiles(): string[] {
 export const PERSONAL: Record<string, string> = {
   'search.roles': 'job titles', 'search.locations': 'places', 'search.notes': 'anything else about the job', alreadySettled: 'things already decided', 'outreach.school': 'your school',
 };
+/** Choices that you may share with the example person. One match is likely your own answer; several are a form nobody finished. */
+const COMMON = ['search.roles', 'search.locations', 'search.notes'];
+export const realLeftovers = (same: string[]) => (same.length === 1 && COMMON.includes(same[0]) ? [] : same);
 export const valueAt = (s: any, key: string) => key.split('.').reduce((v, k) => v?.[k], s);
 
 const STILL: Record<string, string> = { 'settings.jsonc': 'Your settings are', 'about.md': '"About you" is', 'resume.md': 'Your résumé is' };
@@ -177,8 +180,7 @@ function exampleLeftovers(files: Record<string, string>, settings: Settings): st
     if (mine === example) return [`${STILL[name]} still the made-up example. Add your own.`];
     if (name === 'settings.jsonc') {
       const theirs = parseSettings(example).settings;
-      const left = Object.keys(PERSONAL).filter((key) => at(settings, key) === at(theirs, key));
-      if (left.join() === 'search.roles') return []; // Someone may want exactly these job titles.
+      const left = realLeftovers(Object.keys(PERSONAL).filter((key) => at(settings, key) === at(theirs, key)));
       return left.length ? [`Settings still have the example person's details in: ${left.map((k) => PERSONAL[k]).join(', ')}. Change them, or clear the ones you don't need.`] : [];
     }
     const theirs = new Set(linesOf(example));
