@@ -33,7 +33,11 @@ export async function runAutopilot(progress: (step: string) => void = () => {}):
   if (kept + dropped) log('search', `Ranked ${kept + dropped} new role${kept + dropped === 1 ? '' : 's'}: kept ${kept}, dropped ${dropped} that didn't fit`);
 
   // The best roles nobody has prepared yet, one per company so a day's work isn't five versions of one application.
-  const best = all<Job>(`SELECT * FROM jobs WHERE stage = 'new' AND score >= ? AND url IS NOT NULL AND id NOT IN (SELECT job_id FROM kits) ORDER BY score DESC, posted_at DESC, id`, GOOD_FIT);
+  // One that failed, say because the connection dropped, gets another try on the next days while it's still a recent find.
+  const best = all<Job>(`SELECT j.* FROM jobs j LEFT JOIN kits k ON k.job_id = j.id
+    WHERE j.stage = 'new' AND j.score >= ? AND j.url IS NOT NULL AND COALESCE(j.live_status, '') != 'closed'
+      AND (k.job_id IS NULL OR (k.status = 'failed' AND k.updated_at < datetime('now', '-12 hours') AND j.created_at > datetime('now', '-4 days')))
+    ORDER BY j.score DESC, j.posted_at DESC, j.id`, GOOD_FIT);
   const queue = best.filter((j, i) => best.findIndex((b) => b.company === j.company) === i);
   let ready = 0;
   let people = 0;

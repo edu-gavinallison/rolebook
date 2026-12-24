@@ -16,10 +16,9 @@ for (const name of createStarterFiles()) console.log(`Made ${path.relative(ROOT,
 
 const todo = loadProfile().problems;
 try {
-  // Windows installs commands as .cmd files, which only start through a shell.
-  execFileSync(config.claudeBin, ['--version'], { stdio: 'ignore', shell: process.platform === 'win32' });
+  execFileSync(config.claudeBin, ['--version'], { stdio: 'ignore' }); // Started the way the app starts it, so a pass here means the AI steps can run.
 } catch {
-  todo.push('Install Claude Code (https://code.claude.com/docs) for ranking, résumés and messages. Finding jobs works without it.');
+  todo.push('Install Claude Code (https://code.claude.com/docs) for ranking, résumés and messages. Finding jobs works without it.' + (process.platform === 'win32' ? ' If you installed it with npm, set CLAUDE_BIN in .env to the full path of claude.exe: Rolebook can\'t start the .cmd file npm makes.' : ''));
 }
 const ai = aiProblem();
 if (ai) todo.push(ai);

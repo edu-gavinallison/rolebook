@@ -32,6 +32,14 @@ for (const name of ['morgan-tate.pdf', 'morgan-tate.docx'])
     assert.ok(resumeLines(r).some((l) => l.text === 'Collected 212 water samples at 18 sites & logged results in a shared Airtable base'));
   });
 
+test('a PDF that lost its bullet marks keeps duties out of the job heading', () => {
+  const lay = (...lines: string[]) => parseResume(toMarkdown(layOutByRules(['Jo Park', 'jo@example.com', '', 'EXPERIENCE', ...lines].join('\n')))).sections[0].entries[0];
+  const one = lay('Radio Hollow | Events Coordinator | Aug 2024 – May 2026', 'Planned 6 live events with a budget of $1,800');
+  assert.deepEqual([one.heading, one.lines.map((l) => l.text)], [['Radio Hollow', 'Events Coordinator', 'Aug 2024 – May 2026'], ['Planned 6 live events with a budget of $1,800']]);
+  assert.deepEqual(lay('Corner Cafe\t2025', 'Trained new staff').lines.map((l) => l.text), ['Trained new staff']);
+  assert.deepEqual(lay('Corner Cafe\t2025', 'Marketing Assistant', '• Trained new staff').heading, ['Corner Cafe', 'Marketing Assistant', '2025'], 'a title on its own line still counts');
+});
+
 test("Rolebook can read back the Word file it makes", () => {
   const r = parseResume(exampleFile('resume'));
   const original = readResumeFile(resumeDocx(r, 'letter'));
@@ -128,6 +136,12 @@ test("the example person's details never reach your settings through the form", 
   assert.ok(!problems.some((p) => /ettings/.test(p)), problems.join());
   saveSettingsForm({ 'outreach.school': 'Fernhill' }, false);
   assert.deepEqual([loadProfile().settings.search.roles, loadProfile().settings.outreach.school], [['Cook'], 'Fernhill'], 'a second save leaves the first alone');
+});
+
+test('an answer that happens to match the example is still your answer', () => {
+  saveSettingsForm({ 'search.notes': parseSettings(exampleFile('settings')).settings.search.notes }, false);
+  assert.ok(!loadProfile().problems.some((p) => /ettings/.test(p)), loadProfile().problems.join());
+  assert.equal(settingsForm(false).values.search.notes, 'Can start two weeks after an offer.');
 });
 
 test('the version before a save is kept, except the example', () => {

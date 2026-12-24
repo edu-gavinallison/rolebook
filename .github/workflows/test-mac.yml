@@ -1,0 +1,19 @@
+# Started by hand from the Actions tab: GitHub's Mac machines can take too long to come free
+# to hold up every change. Run it, or `npm test` on a Mac, before a release.
+name: Test on a Mac
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

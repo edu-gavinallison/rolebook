@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../config.ts';
-import { run } from '../db.ts';
+import { get, run } from '../db.ts';
 import { demoAnswer } from './demo.ts';
 
 export type Kind = 'plan' | 'search' | 'rank' | 'resume' | 'review' | 'outreach' | 'layout';
@@ -52,9 +52,13 @@ export function claudeEnv(auth = config.claudeAuth, from: NodeJS.ProcessEnv = pr
 /** Why AI steps can't run right now, or null when they can. */
 export function aiProblem(): string | null {
   if (config.demo) return null;
-  if (config.claudeAuth === 'api-key' && !config.hasApiKey) return 'Add ANTHROPIC_API_KEY to your .env file, then restart Rolebook. docs/claude-access.md explains the choices.';
+  if (config.claudeAuth === 'api-key' && !config.hasApiKey) return 'Rolebook needs an API key to use Claude. The Setup screen shows how to add one.';
   return null;
 }
+
+class TookTooLong extends Error {}
+/** A call that was stopped never reports its cost, but it did cost something. Count it like the others of its kind, so the daily limit still holds. */
+const usualCost = (a: Ask) => Math.min(a.maxCostUsd, get<{ cost: number | null }>('SELECT AVG(cost_usd) AS cost FROM runs WHERE kind = ? AND error IS NULL', a.kind)!.cost ?? 0.1);
 
 /** Ask for JSON. Throws an error a person can act on when the call or its answer fails. */
 export async function ask<T>(a: Ask): Promise<T> {
@@ -73,6 +77,7 @@ export async function ask<T>(a: Ask): Promise<T> {
     return json;
   } catch (e) {
     error = (e as Error).message;
+    if (e instanceof TookTooLong) cost = usualCost(a);
     throw e;
   } finally {
     run('INSERT INTO runs(kind, model, cost_usd, duration_ms, error) VALUES(?, ?, ?, ?, ?)', a.kind, a.model, cost, Date.now() - started, error);
@@ -89,7 +94,7 @@ function runClaude(a: Ask): Promise<any> {
     const minutes = Math.round((a.timeoutMs ?? 300_000) / 60_000);
     const timer = setTimeout(() => {
       child.kill();
-      reject(new Error(`Claude took longer than ${minutes} minutes, so the step was stopped.`));
+      reject(new TookTooLong(`Claude took longer than ${minutes} minutes, so the step was stopped.`));
     }, a.timeoutMs ?? 300_000);
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (err += d));

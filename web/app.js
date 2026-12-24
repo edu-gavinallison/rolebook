@@ -150,14 +150,14 @@ const roleLink = (j) => h('a', { href: `#/role/${j.id}` }, j.title);
 /** How well a role fits, from 0 to 100. A dash means it hasn't been ranked. */
 const fitScore = (j) => h('span', { class: 'rank', role: 'img', 'aria-label': j.score == null ? 'Not ranked yet' : `Fit: ${j.score} out of 100`, title: j.score == null ? 'Not ranked yet' : `Fit: ${j.score} out of 100` }, String(j.score ?? '–'));
 const about = (j) => h('div', {}, roleLink(j), h('p', { class: 'quiet' }, [j.company, meta(j)].filter(Boolean).join(' · ')), j.fit && h('p', { class: 'fit' }, j.fit));
-const meta = (j) => [j.location, j.salary].filter(Boolean).join(' · ');
+const meta = (j) => [j.location, j.work_mode === 'remote' && !/remote/i.test(j.location ?? '') && 'Remote', j.salary].filter(Boolean).join(' · ');
 const searchButton = () => h('button', { disabled: working('search'), onclick: () => act(() => call('search', 'POST'), 'Searching the web. It takes a few minutes.').then(poll) }, 'Search the web');
 const everythingButton = () => h('button', { class: 'primary', disabled: working('company-check') || working('autopilot'), onclick: () => act(() => call('everything', 'POST'), 'Finding new jobs, then preparing the best ones. You can leave this page.').then(poll) }, 'Find and prepare jobs');
 const checkButton = () => h('button', { disabled: working('company-check'), onclick: () => act(() => call('company-check', 'POST'), 'Checking company job boards.').then(poll) }, 'Check companies');
 
 function setupNotice() {
   if (state.problems.length) return h('section', { class: 'card notice' }, h('h2', {}, 'Finish setting up'), h('p', { class: 'quiet' }, state.problems[0]), h('div', { class: 'row field' }, h('a', { class: 'button primary', href: '#/setup' }, 'Go to Setup')));
-  if (state.aiProblem) return h('section', { class: 'card notice' }, h('h2', {}, 'Claude isn\'t connected yet'), h('p', { class: 'quiet' }, state.aiProblem));
+  if (state.aiProblem) return h('section', { class: 'card notice' }, h('h2', {}, 'Claude isn\'t connected yet'), h('p', { class: 'quiet' }, state.aiProblem), h('div', { class: 'row field' }, h('a', { class: 'button', href: '#/setup' }, 'Show me how')));
   return null;
 }
 
@@ -208,7 +208,8 @@ function todayScreen() {
   const { jobs, contacts, events } = state;
   const active = jobs.filter((j) => j.stage in STAGES);
   const isNew = jobs.filter((j) => j.stage === 'new');
-  const fresh = isNew.slice(0, 5);
+  const ranked = isNew.filter((j) => j.score != null);
+  const fresh = (ranked.length ? ranked : isNew).slice(0, 5);
   const due = active.filter((j) => j.next_step && j.next_date && dayDiff(j.next_date) <= 3).sort((a, b) => a.next_date.localeCompare(b.next_date));
   const ready = active.filter((j) => j.kit_status === 'ready' && ['new', 'to_apply'].includes(j.stage) && j.live_status !== 'closed' && !due.includes(j));
   const people = contacts.filter((c) => c.status === 'to_contact');

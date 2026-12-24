@@ -11,7 +11,8 @@ Some things are part of what Rolebook is, and won't change:
 - It never submits an application, sends a message or signs in to a site for someone.
 - It never adds a fact to a résumé, and a person can always see what changed.
 - It reads only job sources that allow it. See [job sources](docs/job-sources.md).
-- AI calls get no tools beyond web search, and personal data stays on the person's computer.
+- AI calls get no tools beyond web search, and personal data is stored only on the person's computer. What each
+  step sends to Claude is listed in [privacy](docs/privacy.md), which has to stay true.
 
 ## Set up
 

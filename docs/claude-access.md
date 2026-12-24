@@ -36,7 +36,7 @@ Rolebook uses Claude by itself: after each daily check, and once a week for the 
 `autopilot.enabled` and `search.weekly.enabled`. The Setup screen shows what today has cost against your limit, the last
 7 days, and what each kind of work cost over the last 30 days, at API prices.
 
-What our own small tests cost with the default models, in December 2026:
+What my own small tests cost with the default models, in December 2026:
 
 | Step | Cost |
 |---|---|
@@ -48,7 +48,8 @@ What our own small tests cost with the default models, in December 2026:
 These are a few runs, not a promise. Prices and models change, so watch the total. To spend less:
 
 - Lower `autopilot.rolesPerDay`, or set `autopilot.findPeople` to `false`.
-- Lower `autopilot.maxCostPerDayUsd`. Automatic work starts nothing new past it. Buttons you press still work.
+- Lower `autopilot.maxCostPerDayUsd`. Rolebook prepares nothing new past it. The weekly web search
+  and buttons you press still run, and count toward it.
 - Keep `search.helpers` at 2, the starting value.
 - `maxCostPerCallUsd` stops any single call that runs away.
 

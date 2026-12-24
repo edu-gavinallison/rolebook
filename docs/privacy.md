@@ -1,6 +1,6 @@
 # Privacy
 
-Rolebook runs on your computer. The people who make it receive nothing: there's no account, tracking or crash reporting.
+Rolebook runs on your computer. The person who makes it receives nothing: there's no account, tracking or crash reporting.
 
 ## What's stored, and where
 

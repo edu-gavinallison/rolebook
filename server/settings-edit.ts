@@ -1,6 +1,6 @@
 // Changes single values inside settings.jsonc and leaves the rest of the text as it is, notes included.
 import { isDeepStrictEqual } from 'node:util';
-import { DEFAULTS, exampleFile, fileStatus, parseSettings, PERSONAL, readProfileFile, stripComments, valueAt, writeProfileFile } from './settings.ts';
+import { DEFAULTS, exampleFile, fileStatus, parseSettings, PERSONAL, readProfileFile, realLeftovers, stripComments, valueAt, writeProfileFile } from './settings.ts';
 
 interface Spot { start: number; end: number; group: boolean }
 
@@ -85,7 +85,7 @@ function leftovers(text: string): string[] {
   if (fileStatus('settings') === 'yours' && valueAt(parseSettings(text).settings, 'name') !== 'Alex Rivera') {
     const [mine, theirs] = [parseSettings(text).settings, parseSettings(exampleFile('settings')).settings];
     const same = Object.keys(PERSONAL).filter((k) => isDeepStrictEqual(valueAt(mine, k), valueAt(theirs, k)) && String(valueAt(mine, k)));
-    return same.join() === 'search.roles' ? [] : same;
+    return realLeftovers(same);
   }
   return ['name', ...Object.keys(PERSONAL)];
 }

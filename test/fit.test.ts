@@ -10,6 +10,11 @@ test('senior titles are told apart from starting ones', () => {
   for (const t of ['Business Analyst', 'Marketing Coordinator', 'Associate Product Manager', 'Staff Accountant', 'Assistant Store Manager', 'Executive Assistant', 'Assistant to the Director', 'Lead Generation Associate', 'Social Media Manager', 'Software Engineer I', 'Analyst, New Grad Leadership Program', 'Management Trainee']) assert.ok(!seniorTitle(t), t);
 });
 
+test('a number or a word like partner only counts when it names a level', () => {
+  for (const t of ['24/7 Support Specialist', 'Partner Success Associate', 'Product Support Specialist (3 openings)', 'Product Manager, Early Career', 'Early Career Product Manager', 'Partner Operations Coordinator']) assert.ok(!seniorTitle(t), t);
+  for (const t of ['Business Analyst 3', 'Analyst 4 - Remote', 'Support Specialist, Tier 3', 'Partner', 'Partner, Tax', 'HR Business Partner', 'Senior Analyst, Early Career', 'Early Career Recruiting Manager']) assert.ok(seniorTitle(t), t);
+});
+
 test('the years a posting insists on are found', () => {
   const cases: [string, number][] = [
     ['Requirements: 5+ years of experience in marketing.', 5],
@@ -22,6 +27,9 @@ test('the years a posting insists on are found', () => {
     ['Our company has 20 years of experience helping families.', 0],
     ["Bachelor's degree required\n2+ years in customer success\n4+ years of experience managing budgets", 4],
     ['You must be at least 18 years old.', 0],
+    ['Must be at least 18 years of age and able to work in a fast-paced environment.', 0],
+    ['Must be 21 years or older to work in a warehouse.', 0],
+    ['Must be 18 years old, with 3 years of experience in sales.', 3],
     ['Great benefits, vesting over four years.', 0],
   ];
   for (const [text, years] of cases) assert.equal(yearsRequired(text), years, text);
@@ -70,6 +78,11 @@ test('places match the way people write them', () => {
     ['Remote South America', true, ['Remote (US)'], false],
     ['Boise, ID', true, ['Remote (US)'], true],
     ['Hybrid', false, ['Boston'], true],
+    ['Poland- Warsaw | Hybrid', false, ['Chicago, IL', 'Remote (US)'], false],
+    ['Chicago, IL | Hybrid', false, ['Chicago, IL'], true],
+    ['-REMOTE, AU-', true, ['Remote (US)'], false],
+    ['PHL Remote', true, ['Remote (US)'], false],
+    ['Remote US', true, ['Remote (US)'], true],
     [null, false, ['Boston'], true],
     ['Remote', false, ['Boston'], false],
     ['Washington, DC', false, ['Washington, DC'], true],
