@@ -269,7 +269,7 @@ async function roleScreen(id) {
       k.putBack.length > 0 && h('details', {}, h('summary', {}, `${count(k.putBack.length, 'line')} kept as you wrote ${k.putBack.length === 1 ? 'it' : 'them'}`), h('ul', { class: 'list' }, k.putBack.map((p) => h('li', { class: 'quiet' }, p.why)))),
     ]);
 
-  const stage = h('select', { id: 'stage', onchange: (e) => { const to = e.target.value; e.target.blur(); save({ stage: to }, `Moved to ${{ ...STAGES, ...DONE }[to]}.`); } }, Object.entries({ ...STAGES, ...DONE }).map(([v, l]) => h('option', { value: v, selected: v === j.stage }, l)));
+  const stage = h('select', { id: 'stage', onchange: (e) => { const to = e.target.value; save({ stage: to }, `Moved to ${{ ...STAGES, ...DONE }[to]}.`); } }, Object.entries({ ...STAGES, ...DONE }).map(([v, l]) => h('option', { value: v, selected: v === j.stage }, l)));
   const next = h('form', { oninput: () => (next.dataset.changed = '1'), onsubmit: (e) => {
     e.preventDefault();
     delete next.dataset.changed;
@@ -310,7 +310,7 @@ function person(c, showRole = true) {
   return h('li', {},
     h('div', { class: 'card-head' },
       h('div', {}, h('h3', {}, h('a', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, c.name)), h('p', { class: 'quiet' }, [c.title, c.company].filter(Boolean).join(', '))),
-      h('div', {}, h('select', { 'aria-label': `Status for ${c.name}`, onchange: (e) => { const status = e.target.value; e.target.blur(); act(() => call(`contacts/${c.id}`, 'PATCH', { status }), 'Saved.'); } }, Object.entries(CONTACT).map(([v, l]) => h('option', { value: v, selected: v === c.status }, l))))),
+      h('div', {}, h('select', { id: `status-${c.id}`, 'aria-label': `Status for ${c.name}`, onchange: (e) => { const status = e.target.value; act(() => call(`contacts/${c.id}`, 'PATCH', { status }), 'Saved.'); } }, Object.entries(CONTACT).map(([v, l]) => h('option', { value: v, selected: v === c.status }, l))))),
     c.why && h('p', {}, c.why),
     showRole && job && h('p', { class: 'small' }, 'For ', h('a', { href: `#/role/${job.id}` }, job.title)),
     c.note && h('p', { class: 'note' }, c.note),
@@ -412,13 +412,17 @@ async function draw(moved = false) {
   $('nav').replaceChildren(h('ul', {}, NAV.map(([path, name, label]) => h('li', {}, h('a', { href: `#/${path}`, 'aria-current': page === path || (page === 'role' && path === 'board') ? 'page' : null }, icon(name), label, name === 'people' && waiting > 0 && h('span', { class: 'count', 'aria-label': `${waiting} to contact` }, String(waiting)))))));
   $('demo-note').hidden = !state.demo;
   const y = scrollY;
+  const focused = document.activeElement?.id;
   $('main').replaceChildren(...view.flat().filter(Boolean));
   const title = $('main').querySelector('h1');
   document.title = `${title?.textContent ?? 'Rolebook'} | Rolebook`;
   if (moved) {
     scrollTo(0, 0);
     title?.focus({ preventScroll: true });
-  } else scrollTo(0, y);
+  } else {
+    if (focused) $(focused)?.focus({ preventScroll: true }); // Keep a keyboard user's place.
+    scrollTo(0, y);
+  }
 }
 window.addEventListener('hashchange', () => draw(true));
 window.addEventListener('beforeunload', (e) => document.querySelector('[data-changed]') && e.preventDefault());
