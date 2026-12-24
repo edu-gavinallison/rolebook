@@ -14,7 +14,8 @@ The AI steps run through your own copy of [Claude Code](https://code.claude.com/
 - **Search.** Once a week, or when you ask, several AI helpers search the web side by side. Rolebook opens what they
   find, drops postings that have closed, and ranks the rest by how well they fit you.
 - **Daily check.** It reads the public job boards of companies you name. This is plain code and costs nothing.
-- **Résumé.** For a role you pick, it rewords lines you already have so the ones that matter come first. A second AI pass
+- **Résumé.** For a role you pick, it rewords lines you already have to bring out what the job asks for. Every line of your
+  résumé stays, in your order: it doesn't cut, move or add lines. A second AI pass
   compares every changed line with your original and sends weak ones back. If a line still fails, your own wording stays.
 - **Before you apply.** It lists what only you can confirm, such as a start date, a transcript or references.
 - **Outreach.** It looks for up to three people tied to a role and drafts a short note to each.
@@ -63,7 +64,14 @@ It needs no account and never goes online. Press Ctrl+C to stop it.
    npm start
    ```
 
-The Setup screen shows anything that's still missing. Schedules run only while Rolebook is running.
+The Setup screen shows anything that's still missing, including details left over from the example person. Schedules run only while Rolebook is running.
+
+### What it costs
+
+Rolebook is free. The AI steps use Claude, which you pay for. In our small tests, at API prices, a search with two helpers
+cost $0.10 to $0.20, a tailored résumé $0.07 to $0.08, and a round of outreach about $0.05. The outreach and the cheaper
+search used the smallest model. Longer postings, more helpers and stronger models cost more. The Setup screen adds up what
+you've used, and [Claude access](docs/claude-access.md#what-it-costs) explains how to keep it low.
 
 ## Configuration
 

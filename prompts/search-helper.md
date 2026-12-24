@@ -10,7 +10,7 @@ You are one of several helpers looking for job openings. Today is {{today}}. You
 {{queries}}
 - Judge each result by its title, link and snippet. Keep single openings that plausibly fit.
 - Skip lists of jobs, roles at the wrong level, and anything older than {{maxAgeDays}} days.
-- The link must be the employer's own posting. Sites that copy other employers' jobs go stale. If a good role only
+- The link must open one job, never a list of jobs, and it must be the employer's own posting. Sites that copy other employers' jobs go stale. If a good role only
   shows up on one of those, search once for the employer's own link, and drop the role if you can't find it.
 - Never make up a link or a detail. Use null for anything the result doesn't show.
 

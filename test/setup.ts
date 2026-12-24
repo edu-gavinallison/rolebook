@@ -22,6 +22,15 @@ after(() => {
 export async function writeProfile() {
   const { config } = await import('../server/config.ts');
   fs.mkdirSync(config.profileDir, { recursive: true });
-  for (const name of ['settings.jsonc', 'about.md', 'resume.md'])
-    fs.writeFileSync(path.join(config.profileDir, name), fs.readFileSync(path.join(config.exampleDir, name), 'utf8').replaceAll('Alex Rivera', 'Sam Example'));
+  const read = (name: string) => fs.readFileSync(path.join(config.exampleDir, name), 'utf8').replaceAll('Alex Rivera', 'Sam Example');
+  const write = (name: string, text: string) => fs.writeFileSync(path.join(config.profileDir, name), text);
+  // The example's shape, with every line and personal setting changed.
+  for (const name of ['about.md', 'resume.md']) write(name, read(name).replace(/^(### .*|[^#\n<].*)$/gm, '$1 too'));
+  const { stripComments } = await import('../server/settings.ts');
+  const s = JSON.parse(stripComments(read('settings.jsonc')));
+  Object.assign(s.search, { roles: ['Baker'], locations: ['Leeds'], notes: '' });
+  Object.assign(s.filter, { titleHasAny: ['baker'], locationHasAny: [] });
+  Object.assign(s, { alreadySettled: [] });
+  s.outreach.school = '';
+  write('settings.jsonc', JSON.stringify(s, null, 2));
 }

@@ -33,9 +33,20 @@ your Rolebook.
 ## What it costs
 
 The Setup screen shows your calls over the last 30 days and what they'd cost at API prices. Cost depends on your models,
-the number of helpers and how much there is to read, so start small:
+the number of helpers and how much there is to read.
 
-- Set `search.helpers` to 2 for the first search.
+What our own small tests cost, in December 2026:
+
+| Step | Models | Cost |
+|---|---|---|
+| Search with 2 helpers | The default models | $0.19 |
+| Search with 2 helpers, 3 web searches each | `haiku` for all of it | $0.10 |
+| One tailored résumé with its review | `sonnet`, the default | $0.07 to $0.08 |
+| Outreach for one role | `haiku`; the default is `sonnet` | $0.05 |
+
+These are a few runs, not a promise. Prices and models change, so watch the total on the Setup screen, and start small:
+
+- Keep `search.helpers` at 2, the starting value, for the first search.
 - Leave the weekly search off until you've seen what one costs.
 - `maxCostPerCallUsd` stops any single call that runs away. It isn't a total: one search makes a call per helper, plus two.
 

@@ -62,6 +62,8 @@ test('quiet companies are checked less often', () => {
   assert.ok(!isDue(c('2027-04-15 08:00:00', '2027-05-28 08:00:00'), now));
 });
 
+const saved = (name: string) => get('SELECT * FROM companies WHERE name = ?', name);
+
 test('the company check adds only new, matching roles and survives a broken board', async () => {
   const settings: Settings = structuredClone(DEFAULTS);
   settings.filter.titleHasAny = ['analyst'];
@@ -77,6 +79,11 @@ test('the company check adds only new, matching roles and survives a broken boar
   assert.equal((await checkCompanies(settings, { get, everyone: true })).added, 0);
   await assert.rejects(checkCompanies(DEFAULTS), /titleHasAny/);
   assert.throws(() => addCompany('X', 'ftp://x'), /http/);
+  assert.equal(addCompany('Good Co', 'https://jobs.lever.co/other'), 'known', 'a link from a search never replaces a saved one');
+  settings.companies = [{ name: 'Bad Co', careersUrl: 'https://job-boards.greenhouse.io/good-again' }];
+  await checkCompanies(settings, { get, everyone: true });
+  assert.equal(saved('Bad Co').board, 'good-again', 'a corrected link in settings is used');
+  assert.equal(saved('Bad Co').last_result, '2 open, 1 match');
 });
 
 test('a closed role that opens again comes back; one you passed on does not', () => {

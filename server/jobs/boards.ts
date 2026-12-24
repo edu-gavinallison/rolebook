@@ -36,9 +36,12 @@ export function detectBoard(link: string | null | undefined): { system: System; 
 const bare = (board: string) => board.replace(/^eu:/, '');
 const eu = (board: string) => (board.startsWith('eu:') ? '.eu' : '');
 
+/** Large employers' lists run to about 15 MB, because they include every full job description. */
+const MAX_BOARD = 40 * 1024 * 1024;
+
 export type GetJson = (url: string) => Promise<{ status: number; json: any }>;
 export const getJson: GetJson = async (url) => {
-  const r = await fetchText(url, { accept: 'application/json' });
+  const r = await fetchText(url, { accept: 'application/json', maxBytes: MAX_BOARD, timeoutMs: 60_000 });
   if (r.status !== 200) return { status: r.status, json: null };
   try {
     return { status: 200, json: JSON.parse(r.body) };

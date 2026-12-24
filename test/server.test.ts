@@ -1,9 +1,11 @@
 import './setup.ts';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
 import test, { after, before } from 'node:test';
-import { signIn } from '../server/auth.ts';
+import { signedIn, signIn } from '../server/auth.ts';
 import { config } from '../server/config.ts';
 import { createServer } from '../server/http.ts';
 
@@ -90,9 +92,20 @@ test('with a token set, everything but the sign-in page needs it', async () => {
 });
 
 test('guessing the token is slowed down', () => {
-  const req = { headers: {} } as http.IncomingMessage;
-  const guess = (t: string, now: number) => signIn(req, t, 'the-right-token-000', now).status;
+  const from = (remoteAddress: string) => ({ headers: {}, socket: { remoteAddress } }) as unknown as http.IncomingMessage;
+  const guess = (t: string, now: number, ip = '192.168.1.9') => signIn(from(ip), t, 'the-right-token-000', now).status;
   for (let i = 0; i < 5; i++) assert.equal(guess('no', 1000), 401);
   assert.equal(guess('the-right-token-000', 2000), 429);
+  assert.equal(guess('the-right-token-000', 2000, '192.168.1.10'), 200, 'someone else guessing does not lock you out');
   assert.equal(guess('the-right-token-000', 62_000), 200);
+  for (let i = 0; i < 5; i++) guess('no', 1000, `2001:db8:1:1::${i}`);
+  assert.equal(guess('no', 2000, '2001:db8:1:1::99'), 429, 'one device with many IPv6 addresses counts once');
+});
+
+test('a token works only on the sign-in page, where guesses are counted', () => {
+  assert.ok(!signedIn({ headers: { authorization: 'Bearer the-right-token-000' } } as http.IncomingMessage, 'the-right-token-000'));
+});
+
+test('the database and its side files are private, even in a folder that is not', { skip: process.platform === 'win32' }, () => {
+  for (const f of ['rolebook.db', 'rolebook.db-wal', 'rolebook.db-shm']) assert.equal(fs.statSync(path.join(config.dataDir, f)).mode & 0o077, 0, f);
 });

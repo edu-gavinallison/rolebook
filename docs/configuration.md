@@ -28,7 +28,7 @@ says which line to fix. Leave an option out to use its default.
 | `search.industries` | Leave empty for any |
 | `search.avoid` | What to skip |
 | `search.notes` | Anything else, such as a start date |
-| `search.helpers` | How many searches run side by side, 1 to 8. Fewer costs less |
+| `search.helpers` | How many searches run side by side, 1 to 8. Starts at 2. More finds more, and costs more |
 | `search.searchesPerHelper` | Web searches per helper, 1 to 12 |
 | `search.maxAgeDays` | Skip postings older than this |
 | `search.weekly` | `enabled`, `day` and `time`. Off to begin with, because each search uses Claude |
@@ -80,7 +80,8 @@ after three months, monthly. A company you remove from the app comes back if it'
 
 ## Your résumé
 
-`profile/resume.md` holds everything true you might want to use. The layout:
+`profile/resume.md` is your résumé as you want it to look. Every line in it is on every version, in the same order: Rolebook
+rewords lines but doesn't choose between them. So keep it to the length you want to send. The layout:
 
 ```markdown
 # Your Name

@@ -138,7 +138,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     case 'DELETE contacts/:id': deleteContact(id); return ok();
 
     case 'POST companies':
-      if (!addCompany(text(body.name) ?? '', body.careers_url || null)) throw new HttpError(409, 'That company is already on the list.');
+      if (addCompany(text(body.name) ?? '', body.careers_url || null, true) === 'known') throw new HttpError(409, 'That company is already on the list.');
       return ok();
     case 'DELETE companies/:id': deleteCompany(id); return ok();
 

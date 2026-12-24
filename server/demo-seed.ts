@@ -93,7 +93,7 @@ export function fillSampleBoard() {
 
   const events: [string, string, number, number][] = [
     ['outreach', 'Lumenly (demo): found 2 people and drafted notes', 1, 9],
-    ['search', 'Searched 6 angles: 41 postings found, 9 already closed, 5 added to your board', 0, 5],
+    ['search', 'Searched 2 angles: 17 postings found, 6 skipped (repeats, lists, or too old), 4 already closed, 5 added to your board', 0, 5],
     ['search', 'Read 5 company job boards: 2 new roles', 0, 6],
     ['review', 'Harborline Freight (demo): sent back 1 line', 0, 7],
     ['resume', 'Harborline Freight (demo): résumé ready, 6 lines tailored', 0, 8],

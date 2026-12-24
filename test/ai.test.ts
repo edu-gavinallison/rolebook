@@ -60,7 +60,7 @@ test('web text is wrapped in a tag it cannot guess', () => {
 test('search helpers are told what you want, not who you are', async () => {
   await writeProfile();
   const { settings } = loadProfile();
-  assert.ok(targetsText(settings).includes('Program coordinator'));
+  assert.ok(targetsText(settings).includes('Baker'));
   assert.ok(!targetsText(settings).includes('Sam'));
   assert.doesNotMatch(fs.readFileSync(path.join(config.promptsDir, 'search-helper.md'), 'utf8') + fs.readFileSync(path.join(config.promptsDir, 'search-plan.md'), 'utf8'), /\{\{(about|name|lines|resume)\}\}/);
   assert.doesNotMatch(fs.readFileSync(path.join(config.promptsDir, 'outreach.md'), 'utf8'), /\{\{posting\}\}/, 'outreach can search the web, so it gets no text written by strangers');

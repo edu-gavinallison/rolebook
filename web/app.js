@@ -260,7 +260,7 @@ async function roleScreen(id) {
   const resumeCard = h('section', { class: 'card' },
     h('div', { class: 'card-head' }, h('h2', {}, 'Tailored résumé'), h('button', { class: k ? '' : 'primary', disabled: building, onclick: () => act(() => call(`jobs/${id}/kit`, 'POST'), 'Working on your résumé. This takes a minute or two.').then(poll) }, building ? 'Working…' : k ? 'Make it again' : 'Tailor my résumé')),
     kit?.status === 'failed' && h('p', { class: 'warn' }, kit.error),
-    !k && kit?.status !== 'failed' && h('p', { class: 'quiet' }, 'Rolebook rewords lines you already have so the ones that matter here come first. A second pass checks each change against your original.'),
+    !k && kit?.status !== 'failed' && h('p', { class: 'quiet' }, 'Rolebook rewords lines you already have to bring out what this job asks for. Every line stays, in your order. A second pass checks each change against your original.'),
     k && [
       k.emphasis && h('p', {}, k.emphasis),
       h('div', { class: 'row field' }, h('a', { class: 'button primary', href: `/documents/${id}/resume`, target: '_blank', rel: 'noopener' }, 'Open to print or save as PDF'), h('a', { class: 'button', href: `/documents/${id}/resume.docx` }, 'Download Word file')),
@@ -270,19 +270,54 @@ async function roleScreen(id) {
     ]);
 
   const stage = h('select', { id: 'stage', onchange: (e) => { const to = e.target.value; save({ stage: to }, `Moved to ${{ ...STAGES, ...DONE }[to]}.`); } }, Object.entries({ ...STAGES, ...DONE }).map(([v, l]) => h('option', { value: v, selected: v === j.stage }, l)));
-  const next = h('form', { oninput: () => (next.dataset.changed = '1'), onsubmit: (e) => {
+  // These save by themselves, so there is no button to forget.
+  const saved = h('p', { class: 'quiet small field', role: 'status' }, 'Saves as you type.');
+  const typed = () => Object.fromEntries(new FormData(next));
+  let typing;
+  const saveTyped = async () => {
+    clearTimeout(typing);
+    if (!next.dataset.changed) return true;
+    const sent = typed();
+    try {
+      await call(`jobs/${id}`, 'PATCH', sent);
+      state = await call('state');
+    } catch (e) {
+      saved.textContent = `Not saved. ${e.message}`;
+      return false;
+    }
+    if (JSON.stringify(sent) === JSON.stringify(typed())) {
+      delete next.dataset.changed;
+      saved.textContent = 'Saved.';
+    }
+    return true;
+  };
+  const next = h('form', { oninput: () => {
+    next.dataset.changed = '1';
+    saved.textContent = 'Saving…';
+    clearTimeout(typing);
+    typing = setTimeout(saveTyped, 600);
+  }, onsubmit: (e) => {
     e.preventDefault();
-    delete next.dataset.changed;
-    document.activeElement?.blur();
-    save(Object.fromEntries(new FormData(next)), 'Saved.');
+    saveTyped();
   } },
   h('div', { class: 'field' }, h('label', { htmlFor: 'next_step' }, 'Next step'), h('input', { id: 'next_step', name: 'next_step', value: j.next_step ?? '' })),
   h('div', { class: 'field' }, h('label', { htmlFor: 'next_date' }, 'By'), h('input', { id: 'next_date', name: 'next_date', type: 'date', value: j.next_date ?? '' })),
   h('div', { class: 'field' }, h('label', { htmlFor: 'notes' }, 'Notes'), h('textarea', { id: 'notes', name: 'notes', value: j.notes ?? '' })),
-  h('div', { class: 'row field' }, h('button', {}, 'Save')));
+  saved);
 
   const postingBox = h('textarea', { id: 'posting', value: j.posting_text ?? '', oninput: () => (postingBox.dataset.changed = '1') });
   const editPosting = h('details', { open: !j.posting_text }, h('summary', {}, j.posting_text ? 'Edit the text' : 'Paste the posting'), h('label', { htmlFor: 'posting' }, 'Posting text'), postingBox, h('div', { class: 'row field' }, h('button', { onclick: () => { delete postingBox.dataset.changed; save({ posting_text: postingBox.value }, 'Posting saved.'); } }, 'Save posting')));
+
+  leaving = async () => {
+    if (!(await saveTyped())) return confirm("Your next step and notes couldn't be saved. Leave anyway?");
+    if (!postingBox.dataset.changed) return true;
+    try {
+      await call(`jobs/${id}`, 'PATCH', { posting_text: postingBox.value });
+      return true;
+    } catch {
+      return confirm("The posting text couldn't be saved. Leave anyway?");
+    }
+  };
 
   return [
     h('a', { class: 'back', href: '#/board' }, '← Board'),
@@ -299,7 +334,7 @@ async function roleScreen(id) {
       h('div', { class: 'stack' },
         k?.beforeYouApply.length > 0 && card('Before you apply', h('p', { class: 'quiet' }, 'Only you can confirm these.'), h('ul', { class: 'checks' }, k.beforeYouApply.map((b) => h('li', {}, h('span', {}, b))))),
         card(null, h('label', { htmlFor: 'stage' }, 'Stage'), stage, h('p', { class: 'quiet small field' }, 'Rolebook never applies for you. Move this to Applied once you have.'), next),
-        h('div', {}, h('button', { class: 'plain', onclick: () => confirm(`Delete "${j.title}" and its résumé from Rolebook?`) && act(() => call(`jobs/${id}`, 'DELETE').then(() => (location.hash = '#/board')), 'Deleted.') }, 'Delete this role')))),
+        h('div', {}, h('button', { class: 'plain', onclick: () => confirm(`Delete "${j.title}" and its résumé from Rolebook?`) && (leaving = null, clearTimeout(typing), act(() => call(`jobs/${id}`, 'DELETE').then(() => (location.hash = '#/board')), 'Deleted.')) }, 'Delete this role')))),
   ];
 }
 
@@ -349,14 +384,15 @@ function companiesScreen() {
 
 // ───────── Setup ─────────
 
-const FILES = { about: ['About you', 'What you want, and what you\'re proud of.'], resume: ['Résumé', 'Everything true you might want on a résumé.'], settings: ['Settings', 'Roles, places, schedule, models and outreach rules.'] };
+const FILES = { about: ['About you', 'What you want, and what you\'re proud of.'], resume: ['Résumé', 'Your résumé, as you want it to look. Every line here is on every version.'], settings: ['Settings', 'Roles, places, schedule, models and outreach rules.'] };
 let openFile = 'about';
 async function setupScreen() {
   const file = await call(`files/${openFile}`);
   const box = h('textarea', { id: 'file', class: 'code', value: file.text, spellcheck: openFile !== 'settings', readOnly: state.demo, oninput: () => (box.dataset.changed = '1') });
   const error = h('p', { class: 'bad field', role: 'alert' });
+  leaving = () => !box.dataset.changed || confirm('Leave without saving your changes?');
   const switchTo = (f) => {
-    if (box.dataset.changed && !confirm('Leave without saving your changes?')) return;
+    if (!leaving()) return;
     openFile = f;
     delete box.dataset.changed;
     draw();
@@ -396,6 +432,9 @@ async function setupScreen() {
 const NAV = [['', 'today', 'Today'], ['board', 'board', 'Board'], ['people', 'people', 'People'], ['companies', 'companies', 'Companies'], ['setup', 'setup', 'Setup']];
 const route = () => location.hash.replace(/^#\/?/, '').split('/');
 
+/** What the current screen does before another replaces it, such as saving. A false answer means stay. */
+let leaving = null;
+let staying = false;
 let drawing = 0;
 async function draw(moved = false) {
   if (!state) return;
@@ -424,6 +463,14 @@ async function draw(moved = false) {
     scrollTo(0, y);
   }
 }
-window.addEventListener('hashchange', () => draw(true));
+window.addEventListener('hashchange', async (e) => {
+  if (staying) return (staying = false);
+  if (leaving && !(await leaving())) {
+    staying = true;
+    return (location.hash = new URL(e.oldURL).hash);
+  }
+  leaving = null;
+  draw(true);
+});
 window.addEventListener('beforeunload', (e) => document.querySelector('[data-changed]') && e.preventDefault());
 poll();

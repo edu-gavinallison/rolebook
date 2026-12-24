@@ -8,7 +8,7 @@ const wait = () => new Promise((r) => setTimeout(r, Number(process.env.ROLEBOOK_
 export async function demoAnswer(a: Ask): Promise<unknown> {
   await wait();
   const x = a.about ?? {};
-  if (a.kind === 'plan') return { angles: ['Hospitals and health systems', 'Regional banks', 'City and county government'].map((name) => ({ name, brief: `Coordinator openings at ${name.toLowerCase()}`, queries: [`${name} logistics coordinator entry level`] })) };
+  if (a.kind === 'plan') return { angles: ['Hospitals and health systems', 'Banks and local government'].map((name) => ({ name, brief: `Coordinator openings at ${name.toLowerCase()}`, queries: [`${name} logistics coordinator entry level`] })) };
   if (a.kind === 'search') return { rows: DEMO_SEARCH_ROWS.filter((r) => r.angle === x.angle.name) };
   if (a.kind === 'rank') return { keep: x.rows.map((r: any, i: number) => ({ i, rank: i + 1, fit: DEMO_SEARCH_ROWS.find((d) => d.title === r.title)?.fit ?? 'A close match for your level and the kind of work you want.' })) };
   if (a.kind === 'resume') {

@@ -12,4 +12,5 @@ First public version.
 - "Before you apply" list, optional cover letter, Word file and print page
 - Outreach drafts for up to three people per role
 - Board, people and company lists, and a Setup screen
+- Typical costs in the README, and a starting size of two search helpers
 - Demo that needs no account and stays offline

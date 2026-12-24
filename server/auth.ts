@@ -37,28 +37,35 @@ export function originAllowed(req: IncomingMessage): boolean {
 
 export function signedIn(req: IncomingMessage, token = config.token): boolean {
   if (!token) return true;
-  const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
-  if (bearer && same(bearer.trim(), token)) return true;
   const cookie = (req.headers.cookie ?? '').split(';').map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`));
   return Boolean(cookie) && same(cookie!.slice(COOKIE.length + 1), sessionValue(token));
 }
 
 const MAX_TRIES = 5;
 const WAIT_MS = 60_000;
-let tries = 0;
-let blockedUntil = 0;
+/** Wrong tries by address, so someone guessing on your network can't lock you out. */
+const guesses = new Map<string, { tries: number; until: number }>();
 
-/** Check a typed token. Five wrong tries, then a minute's wait for everyone. */
+/** One device can use many IPv6 addresses that share a first half, so those count as one. */
+function sourceOf(req: IncomingMessage): string {
+  const ip = (req.socket?.remoteAddress ?? '').replace(/^::ffff:/, '');
+  return ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
+}
+
+/** Check a typed token. After five wrong tries, that address waits a minute. This is the only place a token is accepted. */
 export function signIn(req: IncomingMessage, typed: string, token = config.token, now = Date.now()): { status: number; error?: string; cookie?: string } {
-  if (now < blockedUntil) return { status: 429, error: `Too many tries. Wait ${Math.ceil((blockedUntil - now) / 1000)} seconds.` };
+  const source = sourceOf(req);
+  for (const [key, g] of guesses) if (g.until && g.until <= now) guesses.delete(key);
+  const mine = guesses.get(source) ?? { tries: 0, until: 0 };
+  if (now < mine.until) return { status: 429, error: `Too many tries. Wait ${Math.ceil((mine.until - now) / 1000)} seconds.` };
   if (!same(typed.trim(), token)) {
-    if (++tries >= MAX_TRIES) {
-      tries = 0;
-      blockedUntil = now + WAIT_MS;
-    }
+    mine.tries++;
+    if (mine.tries >= MAX_TRIES) mine.until = now + WAIT_MS;
+    if (guesses.size >= 1000) guesses.delete(guesses.keys().next().value!); // Never grows without end.
+    guesses.set(source, mine);
     return { status: 401, error: "That isn't the token. Check ROLEBOOK_TOKEN in your .env file." };
   }
-  tries = 0;
+  guesses.delete(source);
   const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
   return { status: 200, cookie: `${COOKIE}=${sessionValue(token)}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict${secure}` };
 }

@@ -14,7 +14,7 @@
     "industries": [], // Empty means any.
     "avoid": ["Unpaid roles", "Commission-only pay"],
     "notes": "Can start two weeks after an offer.",
-    "helpers": 6, // How many searches run side by side (1 to 8). Fewer costs less.
+    "helpers": 2, // How many searches run side by side (1 to 8). More finds more, and costs more.
     "searchesPerHelper": 6,
     "maxAgeDays": 45,
     // Uses Claude each time it runs, so it starts switched off. You can always press "Search now".

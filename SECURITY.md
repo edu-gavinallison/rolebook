@@ -11,7 +11,7 @@ This is a spare-time project, so replies may take a week or so. Fixes go into th
 ## What Rolebook protects against
 
 - **Other websites using it through your browser.** It answers only to expected host names, and accepts changes only from its own pages.
-- **Other devices.** It listens only on your own computer. To change that you must set a long token.
+- **Other devices.** It listens only on your own computer. To change that you must set a long token. After five wrong tries, that address waits a minute.
 - **Hostile postings.** AI steps that read postings have no tools. Postings are shown as plain text.
 - **Hostile links.** It opens only public web addresses, and checks again at every redirect.
 

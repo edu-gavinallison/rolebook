@@ -1,6 +1,6 @@
 <!--
-Your résumé. Rolebook rewords lines from this file for each job and never adds facts, so put everything true and
-useful here. The layout:
+Your résumé. Rolebook rewords lines from this file for each job and never adds facts, and every line here is on
+every version, so keep it to the length you want to send. The layout:
 
   # Your name
   One line of contact details

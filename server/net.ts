@@ -10,7 +10,8 @@ import { config } from './config.ts';
 
 export const USER_AGENT = 'Rolebook/0.1 (personal job search helper)';
 const ROBOT_NAME = 'rolebook';
-const MAX_BYTES = 3 * 1024 * 1024;
+const MAX_PAGE = 3 * 1024 * 1024;
+const MAX_ROBOTS = 500 * 1024;
 const MAX_REDIRECTS = 5;
 
 /** Tests talk to a server on this computer; nothing else should turn this on. */
@@ -65,7 +66,7 @@ export interface Page {
   body: string;
 }
 
-function requestOnce(url: URL, accept: string, timeoutMs: number): Promise<{ status: number; location?: string; body: string }> {
+function requestOnce(url: URL, accept: string, timeoutMs: number, maxBytes: number): Promise<{ status: number; location?: string; body: string }> {
   return new Promise((resolve, reject) => {
     const lib = url.protocol === 'https:' ? https : http;
     const req = lib.get(url, { lookup: safeLookup, signal: AbortSignal.timeout(timeoutMs), headers: { 'user-agent': USER_AGENT, accept, 'accept-encoding': 'gzip, br', 'accept-language': 'en' } }, (res) => {
@@ -80,7 +81,7 @@ function requestOnce(url: URL, accept: string, timeoutMs: number): Promise<{ sta
       let size = 0;
       stream.on('data', (c: Buffer) => {
         // Counted after unpacking, so a small file can't unpack into a huge one.
-        if ((size += c.length) > MAX_BYTES) {
+        if ((size += c.length) > maxBytes) {
           req.destroy();
           return reject(new Error('That page is too large to read.'));
         }
@@ -95,11 +96,11 @@ function requestOnce(url: URL, accept: string, timeoutMs: number): Promise<{ sta
 }
 
 /** Fetch a page or API answer. Throws when the address isn't allowed or can't be reached. */
-export async function fetchText(link: string, opts: { accept?: string; timeoutMs?: number } = {}): Promise<Page> {
+export async function fetchText(link: string, opts: { accept?: string; timeoutMs?: number; maxBytes?: number } = {}): Promise<Page> {
   if (config.demo) throw new Error('The demo never uses the network.');
   let url = checkUrl(link);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const res = await requestOnce(url, opts.accept ?? 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', opts.timeoutMs ?? 20_000);
+    const res = await requestOnce(url, opts.accept ?? 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', opts.timeoutMs ?? 20_000, opts.maxBytes ?? MAX_PAGE);
     if (!res.location) return { status: res.status, url: url.href, body: res.body };
     url = checkUrl(new URL(res.location, url).href);
   }
@@ -108,29 +109,42 @@ export async function fetchText(link: string, opts: { accept?: string; timeoutMs
 
 // ───────── robots.txt ─────────
 
+/** Does a robots.txt path match? "*" stands for anything and "$" for the end. Takes the first fit each time, so it can't be made slow. */
+function ruleMatches(rule: string, pathname: string): boolean {
+  const toEnd = rule.endsWith('$');
+  const [first, ...rest] = (toEnd ? rule.slice(0, -1) : rule).split('*');
+  if (!pathname.startsWith(first)) return false;
+  let at = first.length;
+  for (const [i, part] of rest.entries()) {
+    const found = toEnd && i === rest.length - 1 ? pathname.length - part.length : pathname.indexOf(part, at);
+    if (found < at || !pathname.startsWith(part, found)) return false;
+    at = found + part.length;
+  }
+  return !toEnd || at === pathname.length;
+}
+
 /** Does this robots.txt let Rolebook read the path? The longest matching rule wins, and a tie goes to Allow. */
 export function robotsAllows(robots: string, pathname: string): boolean {
   const groups: { agents: string[]; rules: { allow: boolean; path: string }[] }[] = [];
   let open = false;
   for (const raw of robots.split(/\r?\n/)) {
-    const m = raw.replace(/#.*/, '').match(/^\s*([a-z-]+)\s*:\s*(.*?)\s*$/i);
-    if (!m) continue;
-    const key = m[1].toLowerCase();
+    const line = raw.split('#', 1)[0];
+    const colon = line.indexOf(':');
+    if (colon < 0) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    const value = line.slice(colon + 1).trim();
     if (key === 'user-agent') {
       if (!open) groups.push({ agents: [], rules: [] });
-      groups.at(-1)!.agents.push(m[2].toLowerCase());
+      groups.at(-1)!.agents.push(value.toLowerCase());
       open = true;
     } else if (key === 'allow' || key === 'disallow') {
       open = false;
-      if (groups.length && m[2]) groups.at(-1)!.rules.push({ allow: key === 'allow', path: m[2] });
+      if (groups.length && value) groups.at(-1)!.rules.push({ allow: key === 'allow', path: value });
     }
   }
   const mine = groups.filter((g) => g.agents.includes(ROBOT_NAME));
   const rules = (mine.length ? mine : groups.filter((g) => g.agents.includes('*'))).flatMap((g) => g.rules);
-  const matches = rules.filter((r) => {
-    const pattern = r.path.replace(/[.+?^{}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\$$/, '\u0000').replace(/\$/g, '\\$').replace('\u0000', '$');
-    return new RegExp(`^${pattern}`).test(pathname);
-  });
+  const matches = rules.filter((r) => ruleMatches(r.path, pathname));
   matches.sort((a, b) => b.path.length - a.path.length || Number(b.allow) - Number(a.allow));
   return matches[0]?.allow ?? true;
 }
@@ -144,7 +158,7 @@ export async function mayRead(link: string): Promise<boolean> {
   if (!entry || Date.now() - entry.at > 24 * 3_600_000) {
     let text: string | null = null;
     try {
-      const r = await fetchText(`${url.origin}/robots.txt`, { accept: 'text/plain,*/*', timeoutMs: 10_000 });
+      const r = await fetchText(`${url.origin}/robots.txt`, { accept: 'text/plain,*/*', timeoutMs: 10_000, maxBytes: MAX_ROBOTS });
       text = r.status === 200 ? r.body : r.status >= 500 || r.status === 429 ? null : '';
     } catch {
       /* Unreachable: treated as "not now". */

@@ -8,6 +8,10 @@ ensureDataDir();
 const file = path.join(config.dataDir, 'rolebook.db');
 if (config.demo) for (const f of [file, `${file}-wal`, `${file}-shm`]) fs.rmSync(f, { force: true }); // The demo starts fresh each time.
 
+// Private from the start: SQLite gives its two side files (-wal and -shm) the same permissions as the main one.
+fs.closeSync(fs.openSync(file, 'a', 0o600));
+if (process.platform !== 'win32') for (const f of [file, `${file}-wal`, `${file}-shm`]) if (fs.existsSync(f)) fs.chmodSync(f, 0o600);
+
 export const db = new DatabaseSync(file);
 db.exec(`
 PRAGMA journal_mode = WAL;
@@ -73,7 +77,6 @@ CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
 // A résumé that was being written when the app closed won't finish on its own.
 db.exec(`UPDATE kits SET status = 'failed', error = 'Rolebook closed before this finished. Try again.' WHERE status = 'building'`);
-if (process.platform !== 'win32') fs.chmodSync(file, 0o600);
 
 export const all = <T = any>(sql: string, ...args: SQLInputValue[]) => db.prepare(sql).all(...args) as T[];
 export const get = <T = any>(sql: string, ...args: SQLInputValue[]) => db.prepare(sql).get(...args) as T | undefined;

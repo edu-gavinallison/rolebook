@@ -17,7 +17,7 @@ export const DEFAULTS = {
     industries: [] as string[],
     avoid: [] as string[],
     notes: '',
-    helpers: 6,
+    helpers: 2,
     searchesPerHelper: 6,
     maxAgeDays: 45,
     weekly: { enabled: false, day: 'Sunday', time: '07:00' },
@@ -136,6 +136,28 @@ export function createStarterFiles(): string[] {
   return made;
 }
 
+/** Settings that describe the example person, where a leftover would quietly give you someone else's results. */
+const PERSONAL = ['search.roles', 'search.locations', 'search.notes', 'filter.titleHasAny', 'filter.locationHasAny', 'alreadySettled', 'outreach.school'];
+
+/** What is still there from the made-up example, in words that say where to look. */
+function exampleLeftovers(files: Record<string, string>, settings: Settings): string[] {
+  const at = (s: any, key: string) => JSON.stringify(key.split('.').reduce((v, k) => v[k], s));
+  const linesOf = (md: string) => md.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^##? /.test(l));
+  return Object.entries(files).flatMap(([name, mine]) => {
+    const example = fs.readFileSync(path.join(config.exampleDir, name), 'utf8');
+    if (!mine.trim()) return []; // Already reported as missing.
+    if (mine === example) return [`${name} is still the made-up example. Replace it with your own details.`];
+    if (name === 'settings.jsonc') {
+      const theirs = parseSettings(example).settings;
+      const left = PERSONAL.filter((key) => at(settings, key) === at(theirs, key));
+      return left.length ? [`settings.jsonc still has the example person's details in: ${left.join(', ')}. Change them, or clear the ones you don't need.`] : [];
+    }
+    const theirs = new Set(linesOf(example));
+    const left = linesOf(mine).filter((l) => theirs.has(l));
+    return left.length ? [`${name} still has ${left.length === 1 ? 'a line' : `${left.length} lines`} from the made-up example, starting with "${left[0].slice(0, 80)}". Replace or delete ${left.length === 1 ? 'it' : 'them'}.`] : [];
+  });
+}
+
 export interface Profile {
   settings: Settings;
   about: string;
@@ -161,15 +183,8 @@ export function loadProfile(): Profile {
   if (settingsText != null && !settings.name) problems.push('settings.jsonc: "name" is empty.');
   if (settingsText != null && !settings.search.roles.length) problems.push('settings.jsonc: "search.roles" is empty, so there is nothing to search for.');
   if (!config.demo) {
-    // Starter files are a made-up person. Building a résumé from them would be worse than stopping.
-    for (const file of Object.values(PROFILE_FILES)) {
-      try {
-        if (fs.readFileSync(path.join(config.profileDir, file), 'utf8') === fs.readFileSync(path.join(config.exampleDir, file), 'utf8'))
-          problems.push(`${file} is still the made-up example. Replace it with your own details.`);
-      } catch {
-        /* Already reported as missing. */
-      }
-    }
+    // Starter files are a made-up person. Searching or building a résumé with their details would be worse than stopping.
+    problems.push(...exampleLeftovers({ 'settings.jsonc': settingsText ?? '', 'about.md': about, 'resume.md': resumeText }, settings));
     if (settings.name === 'Alex Rivera' || resume?.name === 'Alex Rivera') problems.push('The example name, Alex Rivera, is still in your files.');
   }
   return { settings, about, resume, problems };

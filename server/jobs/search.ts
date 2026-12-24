@@ -2,7 +2,7 @@
 //   1. One call splits the search into angles (an industry or type of employer), each with a few web queries.
 //   2. One helper per angle runs at the same time. Helpers can search the web but can't open pages, and they see
 //      only what you're looking for: no name, no résumé.
-//   3. Code merges the rows, drops duplicates, re-posting sites and roles already on the board.
+//   3. Code merges the rows and drops duplicates, re-posting sites, links to a list of jobs, and roles on the board.
 //   4. Code opens each posting to see whether it's still up, and drops the closed ones.
 //   5. One call ranks what's left against your about.md and says why each fits.
 import { ask } from '../ai/claude.ts';
@@ -13,7 +13,7 @@ import { requireProfile, type Settings } from '../settings.ts';
 import { detectBoard } from './boards.ts';
 import { addCompany } from './companies.ts';
 import { dedupe, isReposter, sameJob, text, toJobRow, type JobRow } from './format.ts';
-import { checkPosting, inParallel } from './livecheck.ts';
+import { checkPosting, inParallel, isJobList } from './livecheck.ts';
 import { addJobs, type Job } from './tracker.ts';
 
 interface Angle {
@@ -61,10 +61,14 @@ export async function runSearch(progress: (step: string) => void = () => {}) {
   const rows = answers.flatMap((a) => (Array.isArray(a.rows) ? a.rows : [])).map((r) => toJobRow(r)).filter((r): r is JobRow => r !== null);
   const board = all<Job>('SELECT company, title, url, location FROM jobs');
   const oldest = new Date(Date.now() - search.maxAgeDays * 86_400_000).toISOString().slice(0, 10);
-  const fresh = dedupe(rows).filter((r) => !isReposter(r.url) && !(r.posted_at && r.posted_at < oldest) && !board.some((b) => sameJob(b, r)));
+  const fresh = dedupe(rows).filter((r) => !isReposter(r.url) && !isJobList(r.url) && !(r.posted_at && r.posted_at < oldest) && !board.some((b) => sameJob(b, r)));
 
   progress(`Checking ${fresh.length} postings are still open`);
-  const checked = await inParallel(fresh, 4, async (r) => ({ row: r, verdict: await checkPosting(r.url, r.title, settings.sources) }));
+  const checked = await inParallel(fresh, 4, async (r) => {
+    const verdict = await checkPosting(r.url, r.title, settings.sources);
+    // The employer's own title beats the one a helper read in a search result.
+    return { row: { ...r, title: text(verdict.title, 200) ?? r.title }, verdict };
+  });
   const open = checked.filter((c) => c.verdict.status !== 'closed');
 
   let added = 0;
@@ -88,6 +92,6 @@ export async function runSearch(progress: (step: string) => void = () => {}) {
     for (const k of keep) if (!config.demo && detectBoard(open[k.i].row.url)) addCompany(open[k.i].row.company, open[k.i].row.url);
   }
   const closed = checked.length - open.length;
-  log('search', `Searched ${angles.length} angles: ${rows.length} postings found, ${closed} already closed, ${added} added to your board${problems.length ? `. ${problems.length} helper${problems.length === 1 ? '' : 's'} didn't finish` : ''}`, problems.length ? 'warn' : 'info');
+  log('search', `Searched ${angles.length} angles: ${rows.length} postings found, ${rows.length - fresh.length} skipped (repeats, lists, or too old), ${closed} already closed, ${added} added to your board${problems.length ? `. ${problems.length} helper${problems.length === 1 ? '' : 's'} didn't finish` : ''}`, problems.length ? 'warn' : 'info');
   return { found: rows.length, closed, added };
 }

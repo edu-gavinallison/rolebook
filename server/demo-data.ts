@@ -25,8 +25,8 @@ const row = (angle: string, company: string, title: string, location: string, sa
 export const DEMO_SEARCH_ROWS = [
   row('Hospitals and health systems', 'Willowmere Health (demo)', 'Patient Scheduling Coordinator', 'Columbus, OH', '$61,000–$68,000', 'They want someone who can interview staff and map a process, which you did at the help desk. Some early starts.'),
   row('Hospitals and health systems', 'Willowmere Health (demo)', 'Training Coordinator, Clinics', 'Remote (US)', null, 'Entry level, and the guides they need are like the ones you wrote. The posting gives no pay.'),
-  row('Regional banks', 'Pennant Hill Bank (demo)', 'Program Coordinator, New Graduate', 'Chicago, IL', '$66,000', 'A training program for recent graduates. Expect a SQL test.'),
-  row('City and county government', 'Maple County (demo)', 'Permit Office Coordinator', 'Columbus, OH', '$58,400', 'Replacing paper forms is most of this job, and you have done it before. The process is slow: allow two months.'),
+  row('Banks and local government', 'Pennant Hill Bank (demo)', 'Program Coordinator, New Graduate', 'Chicago, IL', '$66,000', 'A training program for recent graduates. Expect a SQL test.'),
+  row('Banks and local government', 'Maple County (demo)', 'Permit Office Coordinator', 'Columbus, OH', '$58,400', 'Replacing paper forms is most of this job, and you have done it before. The process is slow: allow two months.'),
 ];
 
 /** Pretend job boards for "Check companies" in the demo. */

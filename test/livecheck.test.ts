@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import test, { after, before } from 'node:test';
-import { checkPosting, htmlToText, judgePage, movedToList } from '../server/jobs/livecheck.ts';
+import { checkPosting, embeddedPosting, htmlToText, isJobList, judgePage, movedToList } from '../server/jobs/livecheck.ts';
 import { checkUrl, fetchText, isPublicAddress, robotsAllows, testing } from '../server/net.ts';
 
 const body = `<h1>Data Analyst</h1><p>${'You will study how work is done and write it down. '.repeat(20)}</p>`;
@@ -29,6 +29,32 @@ test('a tidy redirect is not mistaken for a general page', () => {
 
 test('HTML becomes readable text without scripts', () => {
   assert.equal(htmlToText('<style>x{}</style><p>Fish &amp; chips&#33;</p><ul><li>One</li></ul><script>bad()</script>'), 'Fish & chips!\n\n• One');
+});
+
+test('text that looks like a tag survives, and unfinished or hidden parts do not', () => {
+  assert.equal(htmlToText('Teams < 10 people<br>Pay > $20 <!-- a > b --><b>ok</b>'), 'Teams < 10 people\nPay > $20 ok');
+  assert.equal(htmlToText('<p>Kept</p><script>var a = "</p>";'), 'Kept');
+});
+
+test('a hostile page or robots.txt cannot freeze Rolebook', () => {
+  const start = performance.now();
+  const fill = (s: string) => s.repeat(Math.ceil((3 * 1024 * 1024) / s.length));
+  for (const s of ['<div ', '<', '</', '<!--', '<script>', '<script', '<svg><script>', '<script type="application/ld+json">', '<script application/ld+json ', '&', '&#', ' ', '\n ', '<br> ']) {
+    htmlToText(fill(s));
+    embeddedPosting(fill(s));
+    judge({ html: fill(s) });
+  }
+  robotsAllows(`User-agent: *\nDisallow: /${'*a'.repeat(200_000)}$`, `/${'a'.repeat(2000)}b`);
+  robotsAllows(`User-agent: *\n${' '.repeat(400_000)}x`, '/a');
+  assert.ok(performance.now() - start < 15_000, `took ${Math.round(performance.now() - start)} ms`);
+});
+
+test('a list of jobs is not a posting', async () => {
+  for (const link of ['https://jobs.lever.co/acme', 'https://jobs.ashbyhq.com/acme', 'https://boards.greenhouse.io/acme', 'https://a.example/careers', 'https://a.example/jobs/?team=ops']) assert.ok(isJobList(link), link);
+  for (const link of ['https://jobs.lever.co/acme/1b2c3d4e-0000-4000-8000-000000000000', 'https://boards.greenhouse.io/acme/jobs/123', 'https://a.example/careers?gh_jid=123', 'https://a.example/jobs/data-analyst']) assert.ok(!isJobList(link), link);
+  const verdict = await checkPosting('https://jobs.lever.co/acme', 'Electrician', { greenhouse: true, lever: true, ashby: true, workable: false });
+  assert.equal(verdict.status, 'unverified');
+  assert.match(verdict.reason, /list of jobs/);
 });
 
 test('only public addresses count as public', () => {
