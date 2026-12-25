@@ -135,17 +135,20 @@ export function resumeDocx(r: Resume, size: PageSize): Buffer {
   return docx(body, r.name, `${r.name} résumé`, size);
 }
 
-const paragraphs = (letter: string) =>
-  letter
+/** The letter's paragraphs, signed with your name. Letters made by the first release already end with one. */
+const paragraphs = (letter: string, name: string) => {
+  const all = letter
     .split(/\n+/)
     .map((p) => p.trim())
     .filter(Boolean);
+  return all.at(-1) === name ? all : [...all, name];
+};
 
 export function letterDocx(r: Resume, letter: string, size: PageSize): Buffer {
   const body = [
     para([[r.name, true]], { size: 32 }),
     para([[r.contact]], { size: 20, after: 320 }),
-    ...paragraphs(letter).map((p) => para([[p]], { size: 22, after: 180 })),
+    ...paragraphs(letter, r.name).map((p) => para([[p]], { size: 22, after: 180 })),
   ];
   return docx(body, r.name, `${r.name} cover letter`, size);
 }
@@ -170,19 +173,18 @@ export function resumeHtml(r: Resume, size: PageSize): string {
             const head = left.length
               ? `<h3><span><b>${e(left[0])}</b>${left.length > 1 ? `, ${e(left.slice(1).join(', '))}` : ''}</span><span>${e(right)}</span></h3>`
               : '';
-            const bullets = en.lines
-              .filter((l) => l.kind === 'bullet')
-              .map((l) => `<li>${e(l.text)}</li>`)
-              .join('');
-            const others = en.lines
-              .filter((l) => l.kind !== 'bullet')
+            // In your order. Bullets that follow each other share one list.
+            const lines = en.lines
               .map((l) =>
-                l.kind === 'skills'
-                  ? `<p><b>${e(l.label)}:</b> ${e(l.text.slice(l.text.indexOf(':') + 1).trim())}</p>`
-                  : `<p>${e(l.text)}</p>`,
+                l.kind === 'bullet'
+                  ? `<ul><li>${e(l.text)}</li></ul>`
+                  : l.kind === 'skills'
+                    ? `<p><b>${e(l.label)}:</b> ${e(l.text.slice(l.text.indexOf(':') + 1).trim())}</p>`
+                    : `<p>${e(l.text)}</p>`,
               )
-              .join('');
-            return `${head}${others}${bullets && `<ul>${bullets}</ul>`}`;
+              .join('')
+              .replaceAll('</ul><ul>', '');
+            return `${head}${lines}`;
           })
           .join('')}</section>`,
     )
@@ -194,7 +196,7 @@ export const letterHtml = (r: Resume, letter: string, size: PageSize) =>
   printPage(
     `${r.name} cover letter`,
     size,
-    `<div class="letter"><h1>${escapeHtml(r.name)}</h1><p>${escapeHtml(r.contact)}</p>${paragraphs(letter)
+    `<div class="letter"><h1>${escapeHtml(r.name)}</h1><p>${escapeHtml(r.contact)}</p>${paragraphs(letter, r.name)
       .map((p) => `<p>${escapeHtml(p)}</p>`)
       .join('')}</div>`,
   );

@@ -30,17 +30,28 @@ const plain = (s: string) =>
     .replace(/(^|\W)[*_](\S(?:.*?\S)?)[*_](?=\W|$)/g, '$1$2')
     .replace(/\s+/g, ' ')
     .trim();
-export const slug = (s: string) =>
+export const slug = (s: string, most = 24) =>
   s
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '')
-    .slice(0, 24) || 'section';
+    .slice(0, most) || 'section';
 
 export function parseResume(md: string): Resume {
   const out: Resume = { name: '', contact: '', sections: [] };
   let section: Section | undefined;
   let entry: Entry | undefined;
+  /** Section title → the start of its lines' IDs. Two long titles that begin alike get different ones. */
+  const starts = new Map<string, string>();
+  const startOf = (title: string) => {
+    const full = slug(title, 200);
+    if (!starts.has(full)) {
+      const short = slug(title);
+      const twins = [...starts.values()].filter((v) => v === short || v.startsWith(`${short}~`)).length;
+      starts.set(full, twins ? `${short}~${twins + 1}` : short);
+    }
+    return starts.get(full)!;
+  };
   for (const raw of md.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
@@ -58,7 +69,7 @@ export function parseResume(md: string): Resume {
       if (!entry) section.entries.push((entry = { heading: [], lines: [] }));
       const text = plain(line.replace(/^[-*•]\s+/, ''));
       if (!text) continue;
-      const id = `${slug(section.title)}.${section.entries.length}.${entry.lines.length + 1}`;
+      const id = `${startOf(section.title)}.${section.entries.length}.${entry.lines.length + 1}`;
       const skills = /skill/i.test(section.title) ? text.match(/^([^:]{1,40}):\s*(.+)$/) : null;
       if (skills)
         entry.lines.push({

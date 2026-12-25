@@ -41,7 +41,7 @@ export function cleanDraft(v: any): Draft {
       }))
       .filter((e) => e.heading.length || e.lines.length);
     // Two sections with one name can't both be kept apart later, so they become one.
-    const same = sections.find((x) => slug(x.title) === slug(title));
+    const same = sections.find((x) => slug(x.title, 200) === slug(title, 200));
     if (same) same.entries.push(...entries);
     else if (entries.length) sections.push({ title, entries });
   }
@@ -196,7 +196,10 @@ export function layOutByRules(original: string): Draft {
     const bullet = /^•\s*|^[-*–]\s+/.test(l);
     const text = l.replace(/^•\s*|^[-*–]\s+/, '');
     const inSkills = /skill|language|competenc/i.test(section?.title ?? '');
-    if (!d.name) d.name = text;
+    // A PDF can put a date or an email above the name. The date is left for the check to point out.
+    if (!d.name && /^\W*$/.test(l.replace(DATES, ''))) continue;
+    if (!d.name && /@|https?:|(?:\d[\s().-]*){9,}/.test(l)) d.contact.push(...parts(l));
+    else if (!d.name) d.name = text;
     else if (!bullet && isSection(l)) {
       d.sections.push((section = { title: l.replace(/:$/, ''), entries: [] }));
       entry = null;

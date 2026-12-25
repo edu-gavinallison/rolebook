@@ -25,10 +25,11 @@ import {
 } from './jobs/tracker.ts';
 import { findPeople } from './outreach.ts';
 import { letterDocx, letterHtml, resumeDocx, resumeHtml } from './resume/document.ts';
-import { buildKit, kitFor } from './resume/kit.ts';
+import { buildKit, kitFor, outdated } from './resume/kit.ts';
 import { checkedDraft, layOutByRules, layOutWithClaude, toMarkdown } from './resume/layout.ts';
 import { parseResume } from './resume/parse.ts';
-import { checkLength, MOST_FILE_BYTES, readResumeFile, tidy } from './resume/read.ts';
+import { checkLength, MOST_FILE_BYTES, tidy } from './resume/read.ts';
+import { readSafely } from './resume/read-safely.ts';
 import { startCompanyCheck, startEverything, startSearch } from './scheduler.ts';
 import { saveSettingsForm, settingsForm } from './settings-edit.ts';
 import {
@@ -106,6 +107,9 @@ async function readBody(req: IncomingMessage): Promise<Record<string, any>> {
   throw new HttpError(400, "That request couldn't be read.");
 }
 
+const withAge = (row: ReturnType<typeof kitFor>) =>
+  row && { ...row, outdated: Boolean(row.kit && outdated(row.kit, loadProfile().resume)) };
+
 /** What the app shows on every screen. */
 function state() {
   const { settings, resume, problems } = loadProfile();
@@ -166,7 +170,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   if (route === 'POST resume-file')
     // The one request that carries a file. It's read in memory and never kept.
     return sendJson(res, {
-      text: readResumeFile(
+      text: await readSafely(
         await readBytes(
           req,
           'application/octet-stream',
@@ -196,7 +200,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     case 'GET jobs/:id':
       return sendJson(res, {
         job: job(),
-        kit: kitFor(id),
+        kit: withAge(kitFor(id)),
         contacts: all('SELECT * FROM contacts WHERE job_id = ? ORDER BY id', id),
       });
     case 'POST jobs': {
@@ -319,16 +323,14 @@ function documents(res: ServerResponse, url: URL) {
   const isLetter = name?.startsWith('letter');
   if (!kit || !['resume', 'resume.docx', 'letter', 'letter.docx'].includes(name) || (isLetter && !letter))
     throw new HttpError(404, "That document isn't ready.");
-  const size = loadProfile().settings.resume.pageSize as 'letter' | 'a4';
+  const { settings, resume: mine } = loadProfile();
+  const size = settings.resume.pageSize as 'letter' | 'a4';
+  // The way to reach you is always the current one, even on a résumé made before you changed it.
+  const resume = { ...kit.resume, name: mine?.name ?? kit.resume.name, contact: mine?.contact ?? kit.resume.contact };
   if (!name.endsWith('.docx'))
-    return send(
-      res,
-      200,
-      TYPES['.html'],
-      isLetter ? letterHtml(kit.resume, letter!, size) : resumeHtml(kit.resume, size),
-    );
+    return send(res, 200, TYPES['.html'], isLetter ? letterHtml(resume, letter!, size) : resumeHtml(resume, size));
   // Employers see this name, so it says who you are and nothing about which kit it is.
-  const file = `${kit.resume.name} ${isLetter ? 'Cover Letter' : 'Resume'}.docx`;
+  const file = `${resume.name} ${isLetter ? 'Cover Letter' : 'Resume'}.docx`;
   const ascii = file
     .normalize('NFKD')
     .replace(/[^\w .-]/g, '')
@@ -337,7 +339,7 @@ function documents(res: ServerResponse, url: URL) {
     res,
     200,
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    isLetter ? letterDocx(kit.resume, letter!, size) : resumeDocx(kit.resume, size),
+    isLetter ? letterDocx(resume, letter!, size) : resumeDocx(resume, size),
     {
       'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file)}`,
     },

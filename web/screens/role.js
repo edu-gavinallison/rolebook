@@ -47,6 +47,12 @@ export async function roleScreen(id) {
         'Rolebook rewords lines you already have to bring out what this job asks for. Every line stays, in your order. A second pass checks each change against your original.',
       ),
     k && [
+      kit.outdated &&
+        h(
+          'p',
+          { class: 'warn' },
+          'Your résumé has changed since this was made. Press "Make it again" to use the new version.',
+        ),
       k.emphasis && h('p', {}, k.emphasis),
       h(
         'div',
@@ -98,7 +104,7 @@ export async function roleScreen(id) {
           h(
             'ul',
             { class: 'list' },
-            k.putBack.map((p) => h('li', { class: 'quiet' }, p.why)),
+            k.putBack.map((p) => h('li', {}, p.line && h('p', {}, p.line), h('p', { class: 'quiet small' }, p.why))),
           ),
         ),
     ],

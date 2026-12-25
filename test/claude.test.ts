@@ -58,7 +58,7 @@ console.log(JSON.stringify({ result: '\`\`\`json\\n' + JSON.stringify(answer) + 
     ['experience.2.2'],
     'the review never mentioned this line, so the original stays',
   );
-  assert.equal(kit!.coverLetter, 'I like fixing slow processes.\n\nSam Example');
+  assert.equal(kit!.coverLetter, 'I like fixing slow processes.');
   assert.match(letterHtml(kit!.resume, kit!.coverLetter!, 'a4'), /<p>Sam Example<\/p>/);
   assert.equal(all('SELECT cost_usd FROM runs').length, 4, 'a draft and a review, twice');
 });

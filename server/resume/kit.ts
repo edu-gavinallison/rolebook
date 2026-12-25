@@ -18,7 +18,7 @@ export interface Kit {
   /** Lines that changed: what they said, and what they say now. */
   changes: { id: string; before: string; after: string }[];
   /** Lines put back to the original, and why. */
-  putBack: { id: string; why: string }[];
+  putBack: { id: string; why: string; line?: string }[];
   coverLetter: string | null;
   beforeYouApply: string[];
   emphasis: string;
@@ -37,16 +37,20 @@ interface Review {
   missed?: unknown;
 }
 
-const WORDS = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ');
+const WORDS =
+  'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(
+    ' ',
+  );
 const AMOUNTS =
-  /\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|dozen|hundred|thousand|million|half|halved|doubled?|tripled?|twice)s?\b/gi;
+  /[½⅓⅔¼¾]|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|dozen|hundred|thousand|million|billion|trillion|half|halved|thirds?|quarter(?:ed)?|fifth|tenth|doubled?|tripled?|quadrupled?|twice|thrice|\w+fold)s?\b/gi;
+const DIGITS = /([$£€¥₹]\s?)?(\d+(?:[.,]\d+)*)(\s?%|\s?per\s?cent\b|\s?[x×](?![a-z])|\s?(?:bn|[kmb])\b)?(\+)?/gi;
 /** Every amount in a line with what it counts in, so 40, 40%, $40 and 40+ are four different claims. */
 function numbers(s: string): Set<string> {
-  const digits = [...s.matchAll(/(\$\s?)?(\d+(?:[.,]\d+)*)(\s?%|\s?percent\b|\+|[km]\b)?/gi)].map(
-    ([, money, n, unit = '']) =>
-      `${money ? '$' : ''}${n.replace(/,/g, '')}${/%|percent/i.test(unit) ? '%' : unit.trim().toLowerCase()}`,
-  );
-  const words = [...s.matchAll(AMOUNTS)].map(([, w]) =>
+  const digits = [...s.matchAll(DIGITS)].map(([, money = '', n, unit = '', plus = '']) => {
+    const what = unit.trim().toLowerCase().replace('×', 'x').replace('bn', 'b');
+    return `${money.trim()}${n.replace(/,/g, '')}${/%|cent/.test(what) ? '%' : what}${plus}`;
+  });
+  const words = [...s.matchAll(AMOUNTS)].map(([w]) =>
     WORDS.includes(w.toLowerCase()) ? String(WORDS.indexOf(w.toLowerCase())) : w.toLowerCase(),
   );
   return new Set([...digits, ...words]);
@@ -64,8 +68,15 @@ const listOf = (v: unknown, max = 15) =>
         .filter(Boolean),
     ),
   ].slice(0, max);
+/** The first ruled-out word or phrase in a text. Whole words only, so ruling out "AI" doesn't rule out "maintained". */
 const forbidden = (s: string, neverSay: string[]) =>
-  neverSay.find((w) => w.trim() && s.toLowerCase().includes(w.trim().toLowerCase()));
+  neverSay.find((w) => {
+    const words = w
+      .trim()
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/\s+/g, '\\s+');
+    return words && new RegExp(`(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}])`, 'iu').test(s);
+  });
 
 /** Why a rewritten line can't be used, or null when code finds nothing wrong. */
 export function lineProblem(line: Line, after: string, neverSay: string[]): string | null {
@@ -123,6 +134,7 @@ export async function buildKit(jobId: number, progress: (step: string) => void =
   );
   try {
     const kit = await prepare(profile, job, progress);
+    if (!jobById(jobId)) throw new Error('That role was deleted while its résumé was being made.');
     run(
       `UPDATE kits SET status = 'ready', kit = ?, error = NULL, updated_at = datetime('now') WHERE job_id = ?`,
       JSON.stringify(kit),
@@ -170,7 +182,7 @@ async function prepare(
   const byId = new Map(lines.map((l) => [l.id, l]));
   const common = {
     about,
-    job: `${job.title} at ${job.company}`,
+    job: untrusted(`${job.title} at ${job.company}`, 400),
     posting: untrusted(posting),
     alreadySettled: bullets(settings.alreadySettled),
   };
@@ -284,8 +296,8 @@ async function prepare(
   return {
     resume: withChanges(resume, changes),
     changes: lines.filter((l) => changes[l.id]).map((l) => ({ id: l.id, before: l.text, after: changes[l.id] })),
-    putBack: Object.entries(failed).map(([id, why]) => ({ id, why })),
-    coverLetter: letter && `${letter}\n\n${resume.name}`, // Signed here, so the AI never needs your name.
+    putBack: Object.entries(failed).map(([id, why]) => ({ id, why, line: byId.get(id)?.text })),
+    coverLetter: letter, // Signed when it's opened, so the AI never needs your name.
     beforeYouApply: before.slice(0, 10),
     emphasis: String(draft.emphasis ?? '').slice(0, 400),
     builtAt: new Date().toISOString(),
@@ -298,4 +310,13 @@ export function kitFor(jobId: number): { status: string; error: string | null; k
     jobId,
   );
   return row ? { status: row.status, error: row.error, kit: row.kit ? JSON.parse(row.kit) : null } : null;
+}
+
+/** Was this résumé made from lines you've since changed? Your name and contact details don't count: those are always current. */
+export function outdated(kit: Kit, now: Resume | null): boolean {
+  if (!now) return false;
+  const yours = new Map(kit.changes.map((c) => [c.id, c.before]));
+  const text = (r: Resume, line: (l: Line) => string) =>
+    JSON.stringify(r.sections.map((s) => [s.title, s.entries.map((e) => [e.heading, e.lines.map(line)])]));
+  return text(kit.resume, (l) => yours.get(l.id) ?? l.text) !== text(now, (l) => l.text);
 }
