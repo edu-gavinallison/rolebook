@@ -116,7 +116,7 @@ test('it gives up after a few failures and leaves the other roles for next time'
       `Broken ${i} (demo)`,
       `https://example.com/broken-${i}`,
     );
-  assert.equal((await runAutopilot()).ready, 0);
+  assert.equal((await runAutopilot(undefined, true)).ready, 0);
   const tried = get(`SELECT COUNT(*) AS n FROM kits JOIN jobs ON jobs.id = job_id WHERE company LIKE 'Broken%'`).n;
   assert.ok(tried >= 4 && tried <= 5, `${tried} tried`);
   run(`DELETE FROM jobs WHERE company LIKE 'Broken%'`);
@@ -142,7 +142,7 @@ test('a role that failed gets another try on a later day, but not forever', asyn
     add('Retry B (demo)', 1, 1),
     add('Retry C (demo)', 9, 24),
   ];
-  await runAutopilot();
+  await runAutopilot(undefined, true);
   assert.deepEqual([yesterday(), today(), old()], [true, false, false]);
   run(`DELETE FROM jobs WHERE company LIKE 'Retry%'`);
 });

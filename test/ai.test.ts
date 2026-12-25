@@ -42,8 +42,11 @@ test('a key is used only when you chose to use one', () => {
   assert.deepEqual(claudeEnv('api-key', from), { PATH: 'x', ANTHROPIC_API_KEY: 'k' });
 });
 
-test('a missing Claude Code gives a useful message, and the attempt is counted without its prompt', async () => {
-  await assert.rejects(ask(call), /isn't installed/);
+test('a missing Claude Code gives a useful message, and a failed attempt is counted without its prompt', async () => {
+  await assert.rejects(ask(call), /no Claude Code at .*CLAUDE_BIN/);
+  const was = config.claudeBin;
+  config.claudeBin = process.execPath; // It's there, but it isn't Claude.
+  await assert.rejects(ask(call), /Claude Code stopped/).finally(() => (config.claudeBin = was));
   assert.ok(!JSON.stringify(get('SELECT * FROM runs')).includes('secret prompt'));
 });
 

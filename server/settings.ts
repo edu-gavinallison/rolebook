@@ -155,7 +155,20 @@ export function writeProfileFile(file: ProfileFile, text: string) {
     const { dir, name, ext } = path.parse(target);
     fs.writeFileSync(path.join(dir, `${name}.backup${ext}`), before, { mode: 0o600 });
   }
-  fs.writeFileSync(target, text, { mode: 0o600 });
+  replaceFile(target, text);
+}
+
+/** Write a new file beside the old one, then swap them, so a full disk can't leave you with half a file. */
+function replaceFile(target: string, text: string) {
+  const real = fs.existsSync(target) ? fs.realpathSync(target) : target; // Yours may be a link to a synced folder.
+  const fresh = `${real}.new`;
+  try {
+    fs.writeFileSync(fresh, text, { mode: 0o600 });
+    fs.renameSync(fresh, real);
+  } catch (e) {
+    fs.rmSync(fresh, { force: true });
+    throw e;
+  }
 }
 
 export const exampleFile = (file: ProfileFile) =>

@@ -9,7 +9,7 @@ import { checkCompanies } from './jobs/companies.ts';
 import { recheckOpenRoles } from './jobs/livecheck.ts';
 import { runSearch } from './jobs/search.ts';
 import { loadProfile, type Settings } from './settings.ts';
-import { startWork } from './work.ts';
+import { isWorking, startWork, whenDone } from './work.ts';
 
 /** The date of the latest scheduled time that has passed, as YYYY-MM-DD in the person's time zone. */
 export function lastDue(time: string, day: string | null, timeZone: string, now = new Date()): string {
@@ -42,34 +42,50 @@ export const startCompanyCheck = (settings: Settings, everyone: boolean) =>
     progress('Checking saved postings are still open');
     if (!config.demo) await recheckOpenRoles(settings.sources);
   });
-export const startSearch = () => startWork('search', 'search', 'Web search', runSearch);
-const startAutopilot = () => startWork('autopilot', 'app', 'Preparing applications', runAutopilot);
+export const startSearch = (byItself = false) =>
+  startWork('search', 'search', 'Web search', (progress) => runSearch(progress, byItself));
+const startAutopilot = (asked: boolean) =>
+  startWork('autopilot', 'app', 'Preparing applications', (progress) => runAutopilot(progress, asked));
 
 /** Everything, in order: read the company boards, rank what's new, then prepare the best few. */
 export async function startEverything(settings: Settings, everyone: boolean) {
   await startCompanyCheck(settings, everyone);
-  if (!aiProblem()) await startAutopilot();
+  if (aiProblem()) return;
+  await whenDone('autopilot');
+  await startAutopilot(true);
 }
 /** A scheduled job, followed by the preparing step if it's switched on. */
-const thenPrepare = (work: Promise<void>, s: Settings) =>
-  void work.then(() => (s.autopilot.enabled && !aiProblem() ? startAutopilot() : undefined)).catch(() => {}); // Already preparing.
+async function thenPrepare(work: Promise<void>, s: Settings) {
+  await work;
+  if (!s.autopilot.enabled || aiProblem()) return;
+  // The daily check and the weekly search can end close together. The second one waits its turn, so its finds count too.
+  await whenDone('autopilot');
+  await startAutopilot(false);
+}
+
+/** One look at the clock. Work whose time has come is started, unless the same work is running: then it's tried again in a minute. */
+export function tick(now = new Date()) {
+  const { settings: s, problems } = loadProfile();
+  if (problems.length) return;
+  const { companyCheck, search } = s;
+  if (!companyCheck.enabled) kv.set('last_company_check', null);
+  else if (!isWorking('company-check') && claim('company_check', lastDue(companyCheck.time, null, s.timezone, now)))
+    thenPrepare(startCompanyCheck(s, false), s).catch(() => {}); // Someone pressed the button in the same moment.
+  const { enabled, day, time } = search.weekly;
+  if (!enabled)
+    kv.set('last_weekly_search', null); // So switching it back on doesn't run it straight away.
+  else if (!isWorking('search') && claim('weekly_search', lastDue(time, day, s.timezone, now)))
+    thenPrepare(startSearch(true), s).catch(() => {});
+}
 
 export function startScheduler() {
-  const tick = () => {
+  const look = () => {
     try {
-      const { settings: s, problems } = loadProfile();
-      if (problems.length) return;
-      if (!s.companyCheck.enabled) kv.set('last_company_check', null);
-      else if (claim('company_check', lastDue(s.companyCheck.time, null, s.timezone)))
-        thenPrepare(startCompanyCheck(s, false), s);
-      const { enabled, day, time } = s.search.weekly;
-      if (!enabled)
-        kv.set('last_weekly_search', null); // So switching it back on doesn't run it straight away.
-      else if (claim('weekly_search', lastDue(time, day, s.timezone))) thenPrepare(startSearch(), s);
+      tick();
     } catch {
-      /* Already running, or the profile is mid-edit. The next minute tries again. */
+      /* The profile is mid-edit, or the database is busy. The next minute tries again. */
     }
   };
-  tick();
-  setInterval(tick, 60_000).unref();
+  look();
+  setInterval(look, 60_000).unref();
 }

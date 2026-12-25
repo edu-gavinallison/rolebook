@@ -78,10 +78,12 @@ test('details left over from the example person are named', async () => {
 });
 
 test('opening Rolebook to other devices needs a long token', () => {
-  const base = { host: '127.0.0.1', token: '', port: 4321, claudeAuth: 'api-key' };
+  const base = { host: '127.0.0.1', token: '', port: 4321, claudeAuth: 'api-key', allowedHosts: [] as string[] };
   assert.deepEqual(startupProblems(base), []);
   assert.match(startupProblems({ ...base, host: '0.0.0.0' })[0], /ROLEBOOK_TOKEN/);
   assert.match(startupProblems({ ...base, host: '0.0.0.0', token: 'short' })[0], /ROLEBOOK_TOKEN/);
   assert.deepEqual(startupProblems({ ...base, host: '0.0.0.0', token: 'x'.repeat(16) }), []);
+  assert.match(startupProblems({ ...base, allowedHosts: ['mac.local'] })[0], /ROLEBOOK_TOKEN/);
+  assert.deepEqual(startupProblems({ ...base, allowedHosts: ['mac.local'], token: 'x'.repeat(16) }), []);
   assert.match(startupProblems({ ...base, claudeAuth: 'other' })[0], /CLAUDE_AUTH/);
 });

@@ -168,6 +168,7 @@ export function deleteJob(id: number) {
   const job = jobById(id);
   if (job && job.source !== 'you') skip(job, 'You deleted it', 'you');
   run('DELETE FROM jobs WHERE id = ?', id);
+  forgetForGood();
 }
 
 export const listContacts = () => all('SELECT * FROM contacts ORDER BY created_at DESC, id DESC');
@@ -176,4 +177,9 @@ export function updateContact(id: number, body: Record<string, unknown>) {
   if (!CONTACT_STATUSES.includes(body.status as any)) throw new Error("That isn't a contact status.");
   run(`UPDATE contacts SET status = ?, updated_at = datetime('now') WHERE id = ?`, String(body.status), id);
 }
-export const deleteContact = (id: number) => void run('DELETE FROM contacts WHERE id = ?', id);
+export function deleteContact(id: number) {
+  run('DELETE FROM contacts WHERE id = ?', id);
+  forgetForGood();
+}
+/** What was deleted would stay readable in the database's side file until it's emptied. */
+const forgetForGood = () => void get('PRAGMA wal_checkpoint(TRUNCATE)');

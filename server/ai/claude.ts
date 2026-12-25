@@ -61,16 +61,49 @@ export function claudeEnv(auth = config.claudeAuth, from: NodeJS.ProcessEnv = pr
   return auth === 'api-key' ? { ...env, ANTHROPIC_API_KEY: key } : env;
 }
 
+/** Is the claude program there? The answer is kept for a few seconds, because every screen asks. */
+let looked = { at: 0, bin: '', found: false };
+function programFound(bin = config.claudeBin): boolean {
+  if (looked.bin === bin && Date.now() - looked.at < 5000) return looked.found;
+  const folders = /[\\/]/.test(bin) ? [''] : (process.env.PATH ?? '').split(path.delimiter);
+  // Windows starts programs by an ending it leaves out, and it can't start the .cmd file that npm makes.
+  const endings = process.platform === 'win32' ? ['', '.exe', '.com'] : [''];
+  const found = folders.some((f) => endings.some((e) => isFile(path.join(f, bin + e))));
+  looked = { at: Date.now(), bin, found };
+  return found;
+}
+const isFile = (f: string) => fs.statSync(f, { throwIfNoEntry: false })?.isFile() ?? false;
+const notInstalled = () =>
+  config.claudeBin === 'claude'
+    ? "Claude Code isn't installed on this computer. The Setup screen shows how to add it."
+    : `There's no Claude Code at "${config.claudeBin}". Correct CLAUDE_BIN in .env, then restart Rolebook.`;
+
 /** Why AI steps can't run right now, or null when they can. */
 export function aiProblem(): string | null {
   if (config.demo) return null;
+  if (!programFound()) return notInstalled();
   if (config.claudeAuth === 'api-key' && !config.hasApiKey)
     return 'Rolebook needs an API key to use Claude. The Setup screen shows how to add one.';
   return null;
 }
 
 class TookTooLong extends Error {}
-/** A call that was stopped never reports its cost, but it did cost something. Count it like the others of its kind, so the daily limit still holds. */
+
+/** Calls running at the same time. Each is a program of its own, so the rest wait for a place instead of filling the memory. */
+const MOST_AT_ONCE = 4;
+let busy = 0;
+const queue: (() => void)[] = [];
+async function aPlace() {
+  if (busy < MOST_AT_ONCE) busy++;
+  else await new Promise<void>((go) => queue.push(go)); // The one that finishes hands its place over.
+}
+function leave() {
+  const next = queue.shift();
+  if (next) next();
+  else busy--;
+}
+
+/** A call that was stopped never reports its cost, but it did cost something. It's counted like the others of its kind, so the daily limit still holds. */
 const usualCost = (a: Ask) =>
   Math.min(
     a.maxCostUsd,
@@ -83,9 +116,23 @@ export async function ask<T>(a: Ask): Promise<T> {
   if (config.demo) return demoAnswer(a) as Promise<T>;
   const problem = aiProblem();
   if (problem) throw new Error(problem);
+  await aPlace();
   const started = Date.now();
   let cost = 0;
   let error: string | null = null;
+  let row: number | bigint;
+  try {
+    // Written down before it starts, so a call cut off by closing Rolebook is still counted.
+    row = run(
+      `INSERT INTO runs(kind, model, cost_usd, error) VALUES(?, ?, ?, 'Rolebook closed before this finished')`,
+      a.kind,
+      a.model,
+      usualCost(a),
+    ).lastInsertRowid;
+  } catch (e) {
+    leave();
+    throw e;
+  }
   try {
     const out = await runClaude(a);
     cost = Number(out.total_cost_usd ?? 0);
@@ -99,13 +146,13 @@ export async function ask<T>(a: Ask): Promise<T> {
     if (e instanceof TookTooLong) cost = usualCost(a);
     throw e;
   } finally {
+    leave();
     run(
-      'INSERT INTO runs(kind, model, cost_usd, duration_ms, error) VALUES(?, ?, ?, ?, ?)',
-      a.kind,
-      a.model,
+      'UPDATE runs SET cost_usd = ?, duration_ms = ?, error = ? WHERE id = ?',
       cost,
       Date.now() - started,
       error,
+      row,
     );
   }
 }
@@ -122,18 +169,14 @@ function runClaude(a: Ask): Promise<any> {
       child.kill();
       reject(new TookTooLong(`Claude took longer than ${minutes} minutes, so the step was stopped.`));
     }, a.timeoutMs ?? 300_000);
+    child.stdout.setEncoding('utf8'); // So a letter split between two pieces is put back together.
+    child.stderr.setEncoding('utf8');
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (err += d));
     child.stdin.on('error', () => {}); // The process ended before reading; 'close' reports why.
     child.on('error', (e: NodeJS.ErrnoException) => {
       clearTimeout(timer);
-      reject(
-        new Error(
-          e.code === 'ENOENT'
-            ? `Claude Code isn't installed, or "${config.claudeBin}" isn't on your PATH. Install it, or set CLAUDE_BIN in .env.`
-            : `Claude Code didn't start: ${e.message}`,
-        ),
-      );
+      reject(new Error(e.code === 'ENOENT' ? notInstalled() : `Claude Code didn't start: ${e.message}`));
     });
     child.on('close', (code) => {
       clearTimeout(timer);

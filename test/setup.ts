@@ -1,7 +1,9 @@
 // Import this first in every test. It points Rolebook at a throwaway folder, so tests never see your profile or data,
-// and at a Claude command that doesn't exist, so no test can spend money.
+// at a Claude command that doesn't exist, so no test can spend money, and away from the internet.
+import dns from 'node:dns';
 import fs from 'node:fs';
 import os from 'node:os';
+import net from 'node:net';
 import path from 'node:path';
 import { after } from 'node:test';
 
@@ -18,6 +20,20 @@ Object.assign(process.env, {
   PORT: '4321',
   ROLEBOOK_TOKEN: '',
   ROLEBOOK_ALLOWED_HOSTS: '',
+});
+// A test that forgets its stand-in must not read real websites: names aren't looked up, and the test file fails.
+const lookedUp: string[] = [];
+const lookup = dns.lookup;
+dns.lookup = ((name: string, ...rest: any[]) => {
+  if (name === 'localhost' || net.isIP(name)) return (lookup as any)(name, ...rest);
+  lookedUp.push(name);
+  const refused = Object.assign(new Error(`Tests don't use the internet (${name})`), { code: 'ENOTFOUND' });
+  process.nextTick(rest.at(-1), refused);
+}) as typeof dns.lookup;
+
+after(() => {
+  const names = [...new Set(lookedUp)];
+  if (names.length) throw new Error(`A test tried to reach the internet: ${names.slice(0, 5).join(', ')}`);
 });
 after(() => {
   try {

@@ -10,6 +10,7 @@ import { bullets, fillPrompt, targetsText } from '../ai/prompts.ts';
 import { config } from '../config.ts';
 import { all, kv, log } from '../db.ts';
 import { requireProfile, type Settings } from '../settings.ts';
+import { canSpend } from '../spending.ts';
 import { detectBoard } from './boards.ts';
 import { addCompany } from './companies.ts';
 import { dedupe, isReposter, sameJob, text, toJobRow, type JobRow } from './format.ts';
@@ -32,8 +33,18 @@ const fallbackAngles = (s: Settings): Angle[] =>
     queries: s.search.locations.slice(0, 3).map((l) => `${r} ${s.search.level} ${l} careers`),
   }));
 
-export async function runSearch(progress: (step: string) => void = () => {}) {
+/** `byItself` is true for the weekly search, which keeps to the daily limit. One you start yourself isn't held back. */
+export async function runSearch(progress: (step: string) => void = () => {}, byItself = false) {
   const { settings, about } = requireProfile();
+  const goOn = () => !byItself || canSpend(settings);
+  if (!goOn()) {
+    log(
+      'search',
+      `Skipped this week's web search: AI use reached your $${settings.autopilot.maxCostPerDayUsd} daily limit. You can start one with "Search the web"`,
+      'warn',
+    );
+    return { found: 0, closed: 0, added: 0 };
+  }
   const { search, models, maxCostPerCallUsd: maxCostUsd } = settings;
   const targets = targetsText(settings);
   const today = new Date().toLocaleDateString('en-CA', { timeZone: settings.timezone });
@@ -125,7 +136,7 @@ export async function runSearch(progress: (step: string) => void = () => {}) {
     })),
     'search',
   );
-  await rankNew(settings, about, progress);
+  await rankNew(settings, about, progress, goOn);
   const kept = ids.filter((id) => jobById(id));
   // Employers with a job list we can read join the daily check, so the next opening there is found for free.
   if (!config.demo)

@@ -9,10 +9,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "demo": "node server/index.ts --demo",
-    "setup": "node scripts/setup.ts",
-    "start": "node server/index.ts",
-    "dev": "node --watch server/index.ts --demo",
+    "demo": "node scripts/run.js server/index.ts --demo",
+    "setup": "node scripts/run.js scripts/setup.ts",
+    "start": "node scripts/run.js server/index.ts",
+    "dev": "node --watch scripts/run.js server/index.ts --demo",
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc && tsc -p web",
     "format": "prettier --write .",

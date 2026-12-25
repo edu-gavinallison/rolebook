@@ -37,6 +37,8 @@ export async function rankNew(
   settings: Settings,
   about: string,
   progress: (step: string) => void = () => {},
+  /** Asked before each AI call. The jobs left over wait, unranked, for the next run. */
+  goOn: () => boolean = () => true,
 ): Promise<{ kept: number; dropped: number }> {
   const jobs = all<Job>(
     `SELECT * FROM jobs WHERE stage = 'new' AND score IS NULL AND COALESCE(live_status, '') != 'closed' ORDER BY posted_at DESC, id DESC LIMIT ?`,
@@ -52,6 +54,7 @@ export async function rankNew(
   progress(`Ranking ${jobs.length} new role${jobs.length === 1 ? '' : 's'}`);
   const problems: Error[] = [];
   await inParallel(batches, 3, async (batch) => {
+    if (!goOn()) return;
     const list = batch
       .map(
         (j, i) =>

@@ -8,7 +8,11 @@ export interface Work {
   step: string;
 }
 const running = new Map<string, Work>();
+const endings = new Map<string, Promise<void>>();
 export const listWork = () => [...running.values()];
+export const isWorking = (key: string) => running.has(key);
+/** Resolves when that work is over, or at once when there is none. */
+export const whenDone = (key: string): Promise<void> => endings.get(key) ?? Promise.resolve();
 
 export function startWork(
   key: string,
@@ -19,10 +23,22 @@ export function startWork(
   if (running.has(key)) throw new Error("That's already running.");
   const work: Work = { key, part, label, step: '' };
   running.set(key, work);
-  return task((step) => void (work.step = step))
+  const ending = task((step) => void (work.step = step))
     .then(
       () => {},
-      (e: Error) => log(part, `${label}: ${e.message}`, 'warn'),
+      (e: Error) => {
+        try {
+          log(part, `${label}: ${e.message}`, 'warn');
+        } catch (second) {
+          // The database itself is the problem, such as a full disk. Say so where it can still be read, and carry on.
+          console.error(`${label}: ${e.message} (and that couldn't be saved: ${(second as Error).message})`);
+        }
+      },
     )
-    .finally(() => running.delete(key));
+    .finally(() => {
+      running.delete(key);
+      endings.delete(key);
+    });
+  endings.set(key, ending);
+  return ending;
 }

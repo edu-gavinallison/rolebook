@@ -4,7 +4,7 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { aboutFromAnswers, QUESTIONS } from './about.ts';
 import { aiProblem } from './ai/claude.ts';
-import { spentToday } from './autopilot.ts';
+import { spentToday } from './spending.ts';
 import { usage } from './usage.ts';
 import { hostAllowed, originAllowed, signedIn, signIn } from './auth.ts';
 import { config, ROOT } from './config.ts';
@@ -70,6 +70,19 @@ class HttpError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+/** What the system says when a file can't be written, in words that say what to do. Our own messages pass through. */
+function inPlainWords(e: Error & { code?: string }): string {
+  if (['ENOSPC', 'EDQUOT'].includes(e.code ?? '') || /disk is full/i.test(e.message))
+    return "This computer's disk is full, so nothing was saved. Free some space, then try again.";
+  if (['EACCES', 'EPERM', 'EROFS'].includes(e.code ?? '') || /readonly database/i.test(e.message))
+    return "Rolebook isn't allowed to write to its folder, so nothing was saved. Check the permissions of the data and profile folders.";
+  if (/database is locked/i.test(e.message))
+    return "Another program is using Rolebook's database, such as a backup. Nothing was saved. Try again in a moment.";
+  if (e.code?.startsWith('ERR_SQLITE') || e.code?.startsWith('E'))
+    return 'Something went wrong while saving. Reload the page and try again.';
+  return e.message;
 }
 
 function send(
@@ -389,6 +402,6 @@ export const createServer = () =>
     handle(req, res).catch((e: Error) => {
       if (res.headersSent) return res.end();
       // Our own errors are written for people. They say what to fix, and hold no secrets.
-      sendJson(res, { ok: false, error: e.message }, e instanceof HttpError ? e.status : 400);
+      sendJson(res, { ok: false, error: inPlainWords(e) }, e instanceof HttpError ? e.status : 400);
     });
   });

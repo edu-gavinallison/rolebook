@@ -1,14 +1,15 @@
 // What Rolebook does by itself once it has found new roles: rank them, then for the best few make the résumé, find
 // people, and draft a message to each. It stops there. You read it, you apply, and you press Send.
 import { aiProblem } from './ai/claude.ts';
-import { all, get, log } from './db.ts';
+import { all, get, kv, log } from './db.ts';
 import { rankNew } from './jobs/rank.ts';
 import { inParallel } from './jobs/livecheck.ts';
-import type { Job } from './jobs/tracker.ts';
+import { jobById, type Job } from './jobs/tracker.ts';
 import { findPeople } from './outreach.ts';
 import { buildKit, kitFor } from './resume/kit.ts';
 import { requireProfile } from './settings.ts';
-import { startWork } from './work.ts';
+import { canSpend as underLimit } from './spending.ts';
+import { isWorking, startWork } from './work.ts';
 
 /** Below this, a role is worth a look but not worth paying to prepare. */
 export const GOOD_FIT = 65;
@@ -16,25 +17,34 @@ export const GOOD_FIT = 65;
 /** Several failures in a row mean something is wrong, such as no connection or no credit. The other roles are left for next time. */
 const MOST_FAILURES = 4;
 
-export const spentToday = () =>
-  get<{ cost: number }>(
-    `SELECT COALESCE(SUM(cost_usd), 0) AS cost FROM runs WHERE date(created_at, 'localtime') = date('now', 'localtime')`,
-  )!.cost;
+/** How many roles were prepared today without being asked for one by one. */
+const today = () => new Date().toLocaleDateString('en-CA');
+const preparedToday = () => {
+  const p = kv.get('prepared', { day: '', count: 0 });
+  return p.day === today() ? p.count : 0;
+};
 
+/** Still new, and nobody has started on it: you may have pressed "Tailor my résumé" since the list was made. */
+const stillWaiting = (id: number) =>
+  jobById(id)?.stage === 'new' && !isWorking(`kit-${id}`) && !['ready', 'building'].includes(kitFor(id)?.status ?? '');
+
+/** `asked` is true when you pressed the button. That prepares a full set, even if today's was done already. */
 export async function runAutopilot(
   progress: (step: string) => void = () => {},
+  asked = false,
 ): Promise<{ ready: number; people: number }> {
   const { settings, about } = requireProfile();
   const { rolesPerDay, findPeople: wantsPeople, maxCostPerDayUsd } = settings.autopilot;
+  const most = asked ? rolesPerDay : Math.max(0, rolesPerDay - preparedToday());
   const problem = aiProblem();
   if (problem) throw new Error(problem);
-  const canSpend = () => spentToday() < maxCostPerDayUsd;
+  const canSpend = () => underLimit(settings);
   if (!canSpend()) {
     log('app', `Paused for today: AI use reached your $${maxCostPerDayUsd} daily limit`, 'warn');
     return { ready: 0, people: 0 };
   }
 
-  const { kept, dropped } = await rankNew(settings, about, progress);
+  const { kept, dropped } = await rankNew(settings, about, progress, canSpend);
   if (kept + dropped)
     log(
       'search',
@@ -55,11 +65,12 @@ export async function runAutopilot(
   let people = 0;
   let started = 0;
   let failures = 0;
-  await inParallel(Array.from({ length: Math.min(rolesPerDay, queue.length) }), 2, async () => {
+  await inParallel(Array.from({ length: Math.min(most, queue.length) }), 2, async () => {
     // A posting can turn out to be closed or unreadable. Then the next best one takes its place.
     while (queue.length && canSpend() && failures < MOST_FAILURES) {
       const job = queue.shift()!;
-      progress(`Preparing ${job.title} at ${job.company} (${Math.min(++started, rolesPerDay)} of ${rolesPerDay})`);
+      if (!stillWaiting(job.id)) continue;
+      progress(`Preparing ${job.title} at ${job.company} (${Math.min(++started, most)} of ${most})`);
       await startWork(`kit-${job.id}`, 'resume', `Résumé for ${job.company}`, (p) => buildKit(job.id, p));
       if (kitFor(job.id)?.status !== 'ready') {
         started--;
@@ -67,13 +78,15 @@ export async function runAutopilot(
         continue;
       }
       ready++;
-      if (wantsPeople && canSpend()) {
+      kv.set('prepared', { day: today(), count: preparedToday() + 1 });
+      if (wantsPeople && canSpend() && !isWorking(`people-${job.id}`)) {
         await startWork(`people-${job.id}`, 'outreach', `People at ${job.company}`, () => findPeople(job.id));
         people += get<{ n: number }>('SELECT COUNT(*) AS n FROM contacts WHERE job_id = ?', job.id)!.n;
       }
       return;
     }
   });
+  if (!most) return { ready, people }; // Today's roles were prepared earlier.
   log(
     'app',
     ready
