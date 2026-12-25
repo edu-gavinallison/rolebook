@@ -15,6 +15,8 @@ Fixes from a full review of the first version.
 - Text you pasted, and notes from another device, are never replaced
 - The copy buttons work on a phone, and the reason is shown when finding people fails
 - Opening Rolebook under another name needs a token
+- Contact details in a section of their own are no longer sent to Claude when it rewords your résumé
+- Jobs in Indiana and Oregon written as "Fort Wayne, IN" or "Bend, OR" are found
 - The privacy page lists everything each step sends
 
 ## 0.1.0 (2026-12-24)
