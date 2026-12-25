@@ -215,6 +215,7 @@ export async function roleScreen(id) {
     ),
   );
 
+  const sameCompany = state.contacts.filter((c) => c.company === j.company).length;
   const peopleCard = card(
     'People',
     j.people_problem &&
@@ -229,9 +230,15 @@ export async function roleScreen(id) {
       : h(
           'p',
           { class: 'quiet' },
-          j.people_looked_at
-            ? "Rolebook looked, but couldn't confirm anyone from public search results. Try the links below."
-            : 'Find up to three people tied to this role, with a LinkedIn message and an email drafted for each. You send them yourself.',
+          sameCompany
+            ? [
+                j.people_looked_at ? 'Rolebook looked, and found no one new. ' : '',
+                `You already have ${count(sameCompany, 'person', 'people')} at ${j.company} from another role. `,
+                h('a', { href: '#/people' }, 'See People'),
+              ]
+            : j.people_looked_at
+              ? "Rolebook looked, but couldn't confirm anyone from public search results. Try the links below."
+              : 'Find up to three people tied to this role, with a LinkedIn message and an email drafted for each. You send them yourself.',
         ),
     h(
       'div',

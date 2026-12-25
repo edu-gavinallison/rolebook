@@ -72,15 +72,16 @@ async function look(jobId: number): Promise<void> {
   if (!jobById(jobId)) throw new Error('That role was deleted while Rolebook was looking for people.');
   const known = all<{ name: string; company: string }>('SELECT name, company FROM contacts');
   let added = 0;
+  let already = 0;
   for (const p of (Array.isArray(answer.people) ? answer.people : []).slice(0, o.maxPeople)) {
     const name = text(p?.name, 100);
     const url = webUrl(p?.url);
-    if (
-      !name ||
-      !url ||
-      known.some((k) => plainText(k.name) === plainText(name) && plainText(k.company) === plainText(job.company))
-    )
+    if (!name || !url) continue;
+    if (known.some((k) => plainText(k.name) === plainText(name) && plainText(k.company) === plainText(job.company))) {
+      already++;
       continue;
+    }
+    known.push({ name, company: job.company });
     const note = String(p.note ?? '').trim();
     run(
       'INSERT INTO contacts(job_id, name, title, company, url, why, note, email_subject, email_draft) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -103,6 +104,8 @@ async function look(jobId: number): Promise<void> {
     'outreach',
     added
       ? `${job.company}: found ${added} ${added === 1 ? 'person' : 'people'} and drafted messages`
-      : `${job.company}: no one could be confirmed from public search results`,
+      : already
+        ? `${job.company}: found no one new. You already have ${already === 1 ? 'the person' : `the ${already} people`} it found`
+        : `${job.company}: no one could be confirmed from public search results`,
   );
 }

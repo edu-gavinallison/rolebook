@@ -270,6 +270,16 @@ test('a daily check that starts with no connection is tried again the same day',
   }
 });
 
+test('people you already have are not called "no one", and nobody is saved twice', { skip }, async () => {
+  const { findPeople } = await import('../server/outreach.ts');
+  const pat = `{ name: 'Pat Made-Up', url: 'https://example.com/pat' }`;
+  claude(`return { people: [${pat}, ${pat}] };`);
+  await findPeople(addJob('Acme'));
+  await findPeople(addJob('Acme', { title: 'Gardener' }));
+  assert.equal(db.all(`SELECT id FROM contacts WHERE name = 'Pat Made-Up'`).length, 1);
+  assert.match(messages().at(-1)!, /found no one new. You already have/);
+});
+
 test('a check that is due while one is running is tried again, not lost', { skip }, async () => {
   const { tick } = await import('../server/scheduler.ts');
   const { startWork, whenDone } = await import('../server/work.ts');
