@@ -184,3 +184,21 @@ test('setup can be tried in the demo, and no file changes', async () => {
   assert.ok(kitFor(5)!.kit!.changes.length > 3, 'the canned rewrites still fit');
   assert.equal(fs.readFileSync(path.join(config.exampleDir, 'resume.md'), 'utf8'), before);
 });
+
+test('the reason beside a demo job can be found in its posting', async () => {
+  const { demoPosting } = await import('../server/demo-posting.ts');
+  const text = (link: string, title: string) => demoPosting(`https://example.com/jobs/${link}`, title);
+  for (const [link, title, says] of [
+    ['brightpath-health-tech', 'Implementation Specialist', /clinics[\s\S]*20%/],
+    ['cobalt-ridge', 'Product Analyst, New Graduate', /new graduates[\s\S]*basic SQL[\s\S]*Salesforce/],
+    ['saltmarsh-maps', 'Customer Success Associate', /East Coast/],
+    ['pinegate-security', 'Technical Support Specialist', /networks/],
+    ['junewell', 'Operations Analyst', /sales calls[\s\S]*Excel/],
+    ['pennant-hill-demo-product-analyst-new-graduate', 'Product Analyst, New Graduate', /SQL test/],
+    ['elmstead-demo-new', 'Customer Success Associate', /mentor[\s\S]*evening/],
+  ] as const)
+    assert.match(text(link, title), says, link);
+  // What the demo asks you to confirm is in every posting.
+  assert.match(text('anything', 'Baker'), /Two references[\s\S]*within four weeks of an offer[\s\S]*transcript/);
+  assert.equal(get(`SELECT COUNT(*) AS n FROM contacts WHERE email_draft IS NULL`).n, 0);
+});

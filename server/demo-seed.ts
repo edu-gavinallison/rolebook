@@ -175,6 +175,7 @@ const JOBS: Seed[] = [
 
 export function fillSampleBoard() {
   JOBS.forEach(([company, title, location, stage, daysAgo, extra = {}], i) => {
+    const url = `https://example.com/jobs/${company.toLowerCase().replace(/[^a-z]+/g, '-')}`;
     const values = {
       company: `${company} (demo)`,
       title,
@@ -182,9 +183,9 @@ export function fillSampleBoard() {
       stage,
       source: i % 3 === 2 ? 'company-check' : 'search',
       work_mode: location.startsWith('Remote') ? 'remote' : 'hybrid',
-      url: `https://example.com/jobs/${company.toLowerCase().replace(/[^a-z]+/g, '-')}`,
+      url,
       posted_at: date(-daysAgo - 1),
-      posting_text: demoPosting(company, title, location),
+      posting_text: demoPosting(url, title, { company, place: location }),
       live_status: stage === 'closed' ? 'closed' : 'live',
       live_note: stage === 'closed' ? 'The page is gone' : 'Open (demo)',
       live_checked_at: stamp(0, 6),
@@ -212,9 +213,9 @@ export function fillSampleBoard() {
     beforeYouApply: [
       'Attach an unofficial transcript',
       'Name two references',
-      'Confirm you can start on the date in the posting',
+      'Confirm you can start within four weeks of an offer',
     ],
-    emphasis: 'Put clear writing and organizing first, because the posting asks for both.',
+    emphasis: 'Moved clear writing and organizing to the front of those lines, because the posting asks for both.',
   };
   for (const id of [1, 7]) run(`INSERT INTO kits(job_id, status, kit) VALUES(?, 'ready', ?)`, id, JSON.stringify(kit));
 
@@ -254,7 +255,7 @@ export function fillSampleBoard() {
   ];
   for (const [job, name, title, status, why, note] of people)
     run(
-      `INSERT INTO contacts(job_id, name, title, company, url, why, note, status) VALUES(?, ?, ?, (SELECT company FROM jobs WHERE id = ?), ?, ?, ?, ?)`,
+      `INSERT INTO contacts(job_id, name, title, company, url, why, note, email_subject, email_draft, status) VALUES(?, ?, ?, (SELECT company FROM jobs WHERE id = ?), ?, ?, ?, ?, ?, ?)`,
       job,
       name,
       title,
@@ -262,6 +263,8 @@ export function fillSampleBoard() {
       `https://example.com/people/${name.toLowerCase().replace(' ', '-')}`,
       `${why} Made up for the demo.`,
       note,
+      `Question about the ${JOBS[job - 1][1]} role`,
+      `${note.replace(/^(Hi \w+), /, "$1,\n\nI finished a psychology degree this year and work at my university's help desk. ")}\n\nThanks for reading,\nAlex`,
       status,
     );
 

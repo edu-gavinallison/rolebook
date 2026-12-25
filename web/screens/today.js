@@ -8,8 +8,8 @@ import { ago, count, dayDiff, nearDay, PARTS, STAGES } from '../words.js';
 function routine() {
   const { companyCheck: c, autopilot: a, spentToday } = state.schedule;
   if (!c.enabled) return 'The daily check is off. Press "Find and prepare jobs" whenever you like.';
-  const check = `Each day at ${c.time}: check ${state.companyCount ? state.companyCount.toLocaleString() : 'the'} companies`;
-  if (!a.enabled || !a.rolesPerDay) return `${check} for new roles.`;
+  const check = `Each day at ${c.time}: look for new roles in ${state.companyCount ? `a list of ${state.companyCount.toLocaleString()} companies` : 'the company list'}`;
+  if (!a.enabled || !a.rolesPerDay) return `${check}.`;
   return `${check}, then prepare the best ${a.rolesPerDay === 1 ? 'role' : `${a.rolesPerDay} roles`}. AI use today: $${spentToday.toFixed(2)} of $${a.maxCostPerDayUsd.toFixed(2)}.`;
 }
 

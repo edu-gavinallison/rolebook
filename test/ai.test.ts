@@ -1,12 +1,15 @@
 import './setup.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import test from 'node:test';
 import { ask, claudeArgs, claudeEnv, extractJson, type Ask } from '../server/ai/claude.ts';
 import { fillPrompt, targetsText, untrusted } from '../server/ai/prompts.ts';
 import { config, ROOT } from '../server/config.ts';
 import { get } from '../server/db.ts';
+import { fetchText, testing } from '../server/net.ts';
 import { lastDue, claim } from '../server/scheduler.ts';
 import { loadProfile } from '../server/settings.ts';
 import { writeProfile } from './setup.ts';
@@ -98,7 +101,7 @@ test('schedules follow the chosen time zone, and run once', () => {
   assert.equal(claim('t', '2027-01-03'), false);
 });
 
-test('nothing in Rolebook can send a message or an application', () => {
+test('nothing in Rolebook can send a message or an application', async () => {
   // Outgoing web requests are made in net.ts alone, and it only knows how to GET.
   const files = (fs.readdirSync(path.join(ROOT, 'server'), { recursive: true }) as string[]).filter((f) =>
     f.endsWith('.ts'),
@@ -110,4 +113,36 @@ test('nothing in Rolebook can send a message or an application', () => {
     if (f !== 'net.ts') assert.doesNotMatch(code, /https?\.(get|request)\(|from 'node:(https|net|tls|dgram)'/, f);
   }
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'server', 'net.ts'), 'utf8'), /method:|\.request\(/);
+  // Only one file starts another program, and the program it starts has no tool but web search (tested above).
+  assert.deepEqual(
+    files.filter((f) => /child_process/.test(fs.readFileSync(path.join(ROOT, 'server', f), 'utf8'))),
+    [path.join('ai', 'claude.ts')],
+  );
+  // The pages in your browser talk to Rolebook alone. The server's own rules for the browser hold them to that too.
+  for (const f of fs.readdirSync(path.join(ROOT, 'web'), { recursive: true }) as string[]) {
+    if (!f.endsWith('.js')) continue;
+    const code = fs.readFileSync(path.join(ROOT, 'web', f), 'utf8');
+    assert.doesNotMatch(code, /XMLHttpRequest|sendBeacon|WebSocket|EventSource|mailto:|\.submit\(/, f);
+    for (const [, to] of code.matchAll(/\bfetch\(\s*(.{6})/g)) assert.match(to, /^['`]\/api\//, f);
+  }
+
+  // And what really goes out is a plain GET with nothing in it.
+  const seen: string[] = [];
+  const site = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => (body += d));
+    req.on('end', () => {
+      seen.push(`${req.method} ${body.length}`);
+      res.end('ok');
+    });
+  });
+  await new Promise<void>((r) => site.listen(0, '127.0.0.1', r));
+  testing.allowPrivate = true;
+  try {
+    await fetchText(`http://127.0.0.1:${(site.address() as AddressInfo).port}/apply`);
+  } finally {
+    testing.allowPrivate = false;
+    site.close();
+  }
+  assert.deepEqual(seen, ['GET 0']);
 });

@@ -19,19 +19,21 @@ try {
   execFileSync(config.claudeBin, ['--version'], { stdio: 'ignore' }); // Started the way the app starts it, so a pass here means the AI steps can run.
 } catch {
   todo.push(
-    'Install Claude Code (https://code.claude.com/docs) for ranking, résumés and messages. Finding jobs works without it.' +
+    (aiProblem()?.includes('CLAUDE_BIN')
+      ? aiProblem()!
+      : 'Install Claude Code (https://code.claude.com/docs) for ranking, résumés and messages. Finding jobs works without it.') +
       (process.platform === 'win32'
         ? " If you installed it with npm, set CLAUDE_BIN in .env to the full path of claude.exe: Rolebook can't start the .cmd file npm makes."
         : ''),
   );
 }
-const ai = aiProblem();
-if (ai) todo.push(ai);
+if (config.claudeAuth === 'api-key' && !config.hasApiKey)
+  todo.push('Rolebook needs an API key to use Claude. The Setup screen shows how to add one.');
 
 const { autopilot, search } = loadProfile().settings;
 const cost =
   autopilot.enabled || search.weekly.enabled
-    ? `\nGood to know: once it's set up, Rolebook uses Claude by itself, up to $${autopilot.maxCostPerDayUsd} a day for preparing applications${search.weekly.enabled ? ', plus a weekly web search' : ''}. To change that, see "Each day" in Settings on the Setup screen.`
+    ? `\nGood to know: once it's set up, Rolebook uses Claude by itself, up to about $${autopilot.maxCostPerDayUsd} a day${search.weekly.enabled ? ', including a weekly web search' : ''}. To change that, see "Each day" in Settings on the Setup screen.`
     : '';
 
 const page = `http://localhost:${config.port}/#/setup`;

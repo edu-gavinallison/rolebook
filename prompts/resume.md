@@ -38,5 +38,5 @@ because they're already settled:
 
 Reply with:
 ```json
-{"rewrites": {"<line ID>": "new text"}, "cover_letter": null, "before_you_apply": ["…"], "emphasis": "one sentence on what you put first, and why"}
+{"rewrites": {"<line ID>": "new text"}, "cover_letter": null, "before_you_apply": ["…"], "emphasis": "one sentence on what you brought to the front of those lines, and why"}
 ```
