@@ -3,7 +3,7 @@
 import { ask } from '../ai/claude.ts';
 import { fillPrompt, untrusted } from '../ai/prompts.ts';
 import type { Settings } from '../settings.ts';
-import { parseResume, slug } from './parse.ts';
+import { CONTACT_TITLE, parseResume, slug } from './parse.ts';
 
 interface DraftEntry {
   heading: string[];
@@ -139,8 +139,9 @@ export function compareWords(markdown: string, original: string): Comparison {
         if (start < 0) start = from[k];
         end = from[k];
       }
-    // Page numbers belong to the old layout, not to you.
-    if (start >= 0 && !/^\W*page\s+\d+/i.test(line)) leftOut.push(line.slice(start - lineStart, end - lineStart + 1));
+    // Page numbers belong to the old layout, not to you. Contact details move to the top, without their title.
+    if (start >= 0 && !/^\W*page\s+\d+/i.test(line) && !CONTACT_TITLE.test(line.trim()))
+      leftOut.push(line.slice(start - lineStart, end - lineStart + 1));
     lineStart += line.length + 1;
   }
   return { changed, leftOut };
@@ -176,13 +177,14 @@ export function layOutByRules(original: string): Draft {
   let section = null as Draft['sections'][number] | null;
   let entry = null as DraftEntry | null;
   let blank = false;
+  let inContact = false;
   const longest = Math.max(...lines.map((l) => l.length));
   let previous = '';
   let wasBullet = false;
   const isSection = (l: string) =>
     l.length < 50 &&
     (SECTION.test(l) ||
-      (section !== null &&
+      ((section !== null || inContact) &&
         /\p{Lu}{3}/u.test(l) &&
         l === l.toUpperCase() &&
         !/\d|,/.test(l) &&
@@ -198,12 +200,18 @@ export function layOutByRules(original: string): Draft {
     const inSkills = /skill|language|competenc/i.test(section?.title ?? '');
     // A PDF can put a date or an email above the name. The date is left for the check to point out.
     if (!d.name && /^\W*$/.test(l.replace(DATES, ''))) continue;
-    if (!d.name && /@|https?:|(?:\d[\s().-]*){9,}/.test(l)) d.contact.push(...parts(l));
+    if (!bullet && CONTACT_TITLE.test(l)) {
+      inContact = true;
+      section = entry = null;
+    } else if (!d.name && (/@|https?:|(?:\d[\s().-]*){9,}/.test(l) || (inContact && /\d/.test(l))))
+      d.contact.push(...parts(l));
     else if (!d.name) d.name = text;
     else if (!bullet && isSection(l)) {
+      inContact = false;
       d.sections.push((section = { title: l.replace(/:$/, ''), entries: [] }));
       entry = null;
-    } else if (!section && CONTACT.test(l) && l.length < 200)
+    } else if (inContact && l.length < 100) d.contact.push(...parts(text));
+    else if (!section && CONTACT.test(l) && l.length < 200)
       d.contact.push(
         ...l
           .split(/\t|\s[|•·]\s/)
@@ -211,6 +219,7 @@ export function layOutByRules(original: string): Draft {
           .filter(Boolean),
       );
     else {
+      inContact = false;
       if (!section) d.sections.push((section = { title: 'Summary', entries: [] }));
       const dates = !bullet && !inSkills && l.length < 160 ? l.match(DATES)?.[1] : undefined;
       const last = entry?.lines.at(-1);

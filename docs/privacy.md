@@ -30,6 +30,10 @@ A résumé file you drop in is read in memory on your computer. The file isn't k
 | Review | The same without the ruled-out words, plus the reworded lines, the cover letter and the "Before you apply" list | No |
 | Finding people | Your name, school, `about.md`, who to look for (`lookFor`), your tone (`tone`), the job title, company and place | Yes |
 
+Contact details can stand at the top of your résumé or in a section called Contact or Personal details. In the résumé and review
+steps, lines anywhere else that hold your full name, an email address, a phone number or a LinkedIn profile aren't sent either, and stay as you
+wrote them. Rolebook can't recognize every private detail, such as a street address under another title, so keep those with your contact details.
+
 Your notes on a role, your next steps and your list of people are never sent.
 
 A step that can search the web sends its queries to Claude's search tool. They hold job titles, places, companies and your

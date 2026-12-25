@@ -7,7 +7,7 @@ import zlib from 'node:zlib';
 import { config } from '../server/config.ts';
 import { resumeDocx, resumeHtml } from '../server/resume/document.ts';
 import { checkDraft, lineProblem } from '../server/resume/kit.ts';
-import { parseResume, resumeLines, withChanges } from '../server/resume/parse.ts';
+import { linesForClaude, parseResume, resumeLines, withChanges } from '../server/resume/parse.ts';
 
 const resume = parseResume(fs.readFileSync(path.join(config.exampleDir, 'resume.md'), 'utf8'));
 const original = 'Helped the team move its ticket reports from paper forms to a shared spreadsheet with weekly charts';
@@ -32,6 +32,25 @@ test('a layout that would go wrong is refused with a reason', () => {
   assert.throws(() => parseResume('## Experience\n- x'), /needs your name/);
   assert.throws(() => parseResume('# A\ncontact'), /no lines/);
   assert.throws(() => parseResume('# A\n## Work\n- x\n## Work\n- y'), /same name/);
+});
+
+test('contact details are kept apart from the lines Claude rewords, wherever they are written', () => {
+  const work = '## Work\n- Baked bread every day\n- Ask Sam Example at sam@bakery.example';
+  for (const title of ['Contact', 'CONTACT', 'Contact information', 'Contact Me:', 'Personal details']) {
+    const r = parseResume(
+      `# Sam Example\nLeeds\n${work}\n## ${title}\n### sam@example.com | Leeds\n- 555 010 4477\n12 Made Up Street\n## Skills\n- Baking`,
+    );
+    assert.equal(r.contact, 'Leeds | sam@example.com | Leeds | 555 010 4477 | 12 Made Up Street', title);
+    assert.deepEqual(
+      r.sections.map((s) => s.title),
+      ['Work', 'Skills'],
+    );
+    assert.deepEqual(
+      linesForClaude(r).map((l) => l.text),
+      ['Baked bread every day', 'Baking'],
+    );
+  }
+  assert.equal(parseResume('# A\nx\n## Contact Center Work\n- Took calls').sections.length, 1);
 });
 
 test('names and Markdown marks come through as plain text', () => {

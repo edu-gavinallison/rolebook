@@ -25,6 +25,27 @@ import {
 const file = (name: string) => fs.readFileSync(path.join(import.meta.dirname, 'files', name));
 const resumeFile = path.join(config.profileDir, 'resume.md');
 
+test('a contact section goes to the top, where Claude never sees it for a job', () => {
+  const contact = ['jo@example.com', '555-010-4477', '12 Made Up Street, Leeds'];
+  const work = ['EXPERIENCE', 'Bread Co, Baker, 2024 - 2025', '• Baked 40 loaves a day for the shop'];
+  const orders = [
+    ['Jo Park', '', ...work, '', 'CONTACT', ...contact, '', 'SKILLS', 'Baking, Sales'],
+    ['Jo Park', '', 'Contact', ...contact, '', ...work, '', 'SKILLS', 'Baking, Sales'],
+    ['CONTACT', ...contact, '', 'Jo Park', '', ...work, '', 'SKILLS', 'Baking, Sales'],
+  ];
+  for (const lines of orders) {
+    const original = lines.join('\n');
+    const markdown = toMarkdown(layOutByRules(original));
+    const r = parseResume(markdown);
+    for (const detail of contact) assert.ok(r.contact.includes(detail), `${detail} in ${markdown}`);
+    assert.deepEqual(
+      r.sections.map((s) => s.title),
+      ['EXPERIENCE', 'SKILLS'],
+    );
+    assert.deepEqual(compareWords(markdown, original), { changed: [], leftOut: [] });
+  }
+});
+
 for (const name of ['morgan-tate.pdf', 'morgan-tate.docx'])
   test(`${name} becomes a résumé with every word in place`, () => {
     const original = readResumeFile(file(name));

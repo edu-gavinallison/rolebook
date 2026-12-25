@@ -30,6 +30,9 @@ const plain = (s: string) =>
     .replace(/(^|\W)[*_](\S(?:.*?\S)?)[*_](?=\W|$)/g, '$1$2')
     .replace(/\s+/g, ' ')
     .trim();
+/** A section that holds contact details, under the names people give it. */
+export const CONTACT_TITLE =
+  /^(?:(?:my |personal )?contact(?: (?:me|info|information|details|data))?|personal (?:info|information|details|data)|get in touch|address):?$/i;
 export const slug = (s: string, most = 24) =>
   s
     .toLowerCase()
@@ -58,10 +61,12 @@ export function parseResume(md: string): Resume {
     const [, marks, rest] = line.match(/^(#{1,3})\s+(.*)$/) ?? [];
     if (marks === '#') out.name = plain(rest);
     else if (marks === '##') {
-      section = { title: plain(rest), entries: [] };
       entry = undefined;
-      out.sections.push(section);
-    } else if (!section) out.contact = [out.contact, plain(line)].filter(Boolean).join(' | ');
+      // Contact details belong at the top, wherever they were written: that part is never sent to Claude for a job.
+      section = CONTACT_TITLE.test(plain(rest)) ? undefined : { title: plain(rest), entries: [] };
+      if (section) out.sections.push(section);
+    } else if (!section)
+      out.contact = [out.contact, plain(line.replace(/^(?:#{3}|[-*•])\s+/, ''))].filter(Boolean).join(' | ');
     else if (marks === '###') {
       entry = { heading: rest.split('|').map(plain).filter(Boolean), lines: [] };
       section.entries.push(entry);
@@ -96,6 +101,13 @@ export function parseResume(md: string): Resume {
 }
 
 export const resumeLines = (r: Resume): Line[] => r.sections.flatMap((s) => s.entries.flatMap((e) => e.lines));
+
+/** Lines with an email address, a phone number, a LinkedIn profile or your name in them. They stay as you wrote them. */
+const PERSONAL = /\S@\S+\.\S|linkedin\.com\/in\/|(?:\d[\s().-]*){9,}/i;
+export const linesForClaude = (r: Resume): Line[] =>
+  resumeLines(r).filter(
+    (l) => !PERSONAL.test(l.text) && !(/\s/.test(r.name) && l.text.toLowerCase().includes(r.name.toLowerCase())),
+  );
 
 /** A copy with some lines replaced, by ID. */
 export function withChanges(r: Resume, changes: Record<string, string>): Resume {

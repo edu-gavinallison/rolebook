@@ -23,7 +23,7 @@ const STEPS: Record<string, RegExp> = {
 const WANTS = ['zzroles', 'zzlevel', 'zzplaces', 'zzindustries', 'zzavoid', 'zzsearchnotes'];
 const JOB = ['zzjobtitle', 'zzcompany'];
 const SENT: Record<string, string[]> = {
-  layout: ['zzname', 'zzcontact', 'zzline'],
+  layout: ['zzname', 'zzcontact', 'zzline', 'zzreference', 'zzstreet'],
   plan: WANTS,
   search: WANTS,
   rank: [...WANTS, 'zzabout', ...JOB, 'zzplace', 'zzposting'],
@@ -62,7 +62,8 @@ console.log(JSON.stringify({ result: JSON.stringify(answer), total_cost_usd: 0 }
     s.alreadySettled = ['zzsettled'];
     fs.writeFileSync(file('settings.jsonc'), JSON.stringify(s));
     fs.writeFileSync(file('about.md'), '# About me\n\nzzabout');
-    const resume = '# zzname\n\nzzcontact@example.com\n\n## Work\n\n- zzline baked bread every day of the week';
+    const resume =
+      '# zzname\n\nzzcontact@example.com\n\n## Work\n\n- zzline baked bread every day of the week\n- zzreference@example.com knows my work\n\n## Contact\n\n- 12 zzstreet';
     fs.writeFileSync(file('resume.md'), resume);
 
     const { run } = await import('../server/db.ts');

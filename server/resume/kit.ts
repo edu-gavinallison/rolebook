@@ -11,7 +11,7 @@ import { get, run, log } from '../db.ts';
 import { requireProfile, type Settings } from '../settings.ts';
 import { checkPosting, saveVerdict } from '../jobs/livecheck.ts';
 import { jobById, type Job } from '../jobs/tracker.ts';
-import { resumeLines, withChanges, type Line, type Resume } from './parse.ts';
+import { linesForClaude, withChanges, type Line, type Resume } from './parse.ts';
 
 export interface Kit {
   resume: Resume;
@@ -102,12 +102,12 @@ export function lineProblem(line: Line, after: string, neverSay: string[]): stri
 
 /** Sort an AI draft into usable changes and refused ones. */
 export function checkDraft(resume: Resume, rewrites: Record<string, unknown>, neverSay: string[]) {
-  const lines = new Map(resumeLines(resume).map((l) => [l.id, l]));
+  const lines = new Map(linesForClaude(resume).map((l) => [l.id, l]));
   const changes: Record<string, string> = {};
   const refused: Record<string, string> = {};
   for (const [id, value] of Object.entries(rewrites)) {
     const line = lines.get(id);
-    if (!line) continue; // Not a line on this résumé.
+    if (!line) continue; // Not a line it was given.
     let after = String(value ?? '')
       .replace(/\s+/g, ' ')
       .trim();
@@ -178,7 +178,7 @@ async function prepare(
 
   const { neverSay, coverLetter: letterRule } = settings.resume;
   const wantsLetter = letterRule === 'always' || (letterRule === 'when-asked' && asksForLetter(posting));
-  const lines = resumeLines(resume);
+  const lines = linesForClaude(resume);
   const byId = new Map(lines.map((l) => [l.id, l]));
   const common = {
     about,
