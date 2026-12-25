@@ -91,6 +91,38 @@ test('early-career filtering can be changed or switched off', () => {
   assert.equal(levelProblem('Marketing Intern', null, f, ['Marketing internship']), null);
 });
 
+test('a senior-sounding title you list yourself is let in, and nothing above it', () => {
+  const f = DEFAULTS.filter;
+  const roles = ['Product manager', 'Account manager', 'Solutions architect'];
+  for (const t of ['Product Manager', 'Product Manager, Payments', 'Account Manager (Remote)', 'Solutions Architect'])
+    assert.equal(levelProblem(t, null, f, roles), null, t);
+  for (const t of ['Senior Product Manager', 'Product Manager, Staff', 'Product Manager III', 'Engineering Manager'])
+    assert.ok(levelProblem(t, null, f, roles), t);
+  assert.match(levelProblem('Product Manager', 'You have 7+ years of experience.', f, roles)!, /7 years/);
+  assert.ok(levelProblem('Product Manager', null, f, ['Product analyst']));
+});
+
+test('a wish about something else does not hide the years a posting insists on', () => {
+  const cases: [string, number][] = [
+    ['7+ years of experience, ideally in fintech', 7],
+    ['7+ years of experience, preferably in SaaS', 7],
+    ['8+ years of experience (healthcare preferred)', 8],
+    ['8+ years of experience, Salesforce preferred', 8],
+    ['3+ years of experience required, 5+ preferred', 3],
+    ['Experience with Excel preferred, 6+ years required', 6],
+    ['eleven years of experience', 11],
+    ['5+ YoE in sales', 5],
+    ['5 years of experience, strongly preferred', 0],
+    ['5 years of experience, which is a plus', 0],
+    ['5 years of experience, preferred', 0],
+    ['Ideally, 5 years of experience', 0],
+    ['5 years of experience, ideally', 0],
+    ['Preferred: 4 years of experience, Java a plus', 0],
+    ['4 years of experience in sales or marketing preferred', 0],
+  ];
+  for (const [text, years] of cases) assert.equal(yearsRequired(text), years, text);
+});
+
 test('a role you want matches in any word order', () => {
   assert.ok(wantedTitle('Coordinator, Youth Programs', ['Program coordinator']));
   assert.ok(wantedTitle('Data Analyst I', ['Entry level data analyst']));

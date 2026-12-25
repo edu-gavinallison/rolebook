@@ -455,7 +455,11 @@ export async function setupScreen() {
       ),
       group(
         'Level',
-        tick('filter.earlyCareer', 'Early-career jobs only', 'Leaves out senior titles and internships.'),
+        tick(
+          'filter.earlyCareer',
+          'Early-career jobs only',
+          "Leaves out internships, and senior titles you didn't list yourself.",
+        ),
         number('filter.maxYears', 'Most years of experience a job may ask for', null, { min: 0, max: 20 }),
       ),
       group(

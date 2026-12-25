@@ -41,7 +41,7 @@ Rolebook looks for early-career jobs unless you say otherwise.
 
 | Option | What it does |
 |---|---|
-| `filter.earlyCareer` | Leaves out senior titles, and internships unless one of your roles is one. Set it to `false` to see every level |
+| `filter.earlyCareer` | Leaves out senior titles and internships, unless you list one yourself: with "Product manager" as a role, a "Senior Product Manager" is still left out. Set it to `false` to see every level |
 | `filter.maxYears` | Leaves out postings that insist on more years of experience than this. Works only while `earlyCareer` is on |
 | `filter.titleHasNone` | Drop titles with any of these words |
 | `filter.titleHasAny` | Your own title words, used in place of `search.roles` for the company check |

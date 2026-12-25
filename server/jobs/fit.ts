@@ -37,10 +37,15 @@ const WORDS: Record<string, number> = {
   eight: 8,
   nine: 9,
   ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
 };
 const N = `(\\d{1,2}|${Object.keys(WORDS).join('|')})`;
 const YEARS = new RegExp(
-  `\\b${N}(?:\\s*\\(\\d{1,2}\\))?\\s*(?:\\+|plus)?\\s*(?:(?:-|–|—|to|or)\\s*${N}\\s*\\+?\\s*)?(?:or more\\s*)?(?:years?|yrs?)\\b(?!\\s+(?:of age|old|or older))`,
+  `\\b${N}(?:\\s*\\(\\d{1,2}\\))?\\s*(?:\\+|plus)?\\s*(?:(?:-|–|—|to|or)\\s*${N}\\s*\\+?\\s*)?(?:or more\\s*)?(?:years?|yrs?|yoe)\\b(?!\\s+(?:of age|old|or older))`,
   'gi',
 );
 
@@ -48,12 +53,25 @@ const YEARS = new RegExp(
 const OTHER_WISH =
   /(?:^|[,;(]|\band\b)\s*(?:an? )?(?:mba|cpa|ph\.?d|(?:master|bachelor)'?s?|(?:advanced |graduate )?degree|certifi\w+|licen[cs]e|spanish|french|german|bilingual)\b(?:(?!\byears?\b)[^,;()]){0,80}\b(?:prefer\w*|a plus|nice to have|a bonus|desired|ideal)\b/gi;
 
+const WISH = 'prefer\\w*|a plus|nice to have|a bonus|desired|ideal';
+/** Wishes about something else in the same sentence as the years: where it was, a skill, or a higher number that would be nice. */
+const SIDE_WISHES = [
+  /[,(]\s*(?:ideally|preferably)\s+(?:in|at|with|within|from|for|working)\b[^,;)]*/gi,
+  new RegExp(
+    `(?<=\\b(?:experience|years?|yrs?|yoe))\\s*[,;(]\\s*(?!(?:strongly|highly|this|that|which|is|but|not|ideally|preferably|${WISH})\\b)(?:(?!(?:or|and|years?)\\b)[\\w+#./-]+\\s+){1,4}(?:${WISH})\\b\\)?`,
+    'gi',
+  ),
+  new RegExp(`[,;(]\\s*(?:or )?${N}\\s*\\+?\\s*(?:years?\\s+)?(?:is |are )?(?:${WISH})\\b`, 'gi'),
+  new RegExp(`^(?:(?!\\byears?\\b)[^,;])*\\b(?:${WISH})\\s*[,;](?=.*\\b(?:required|must|minimum|at least)\\b)`, 'i'),
+];
+
 /** The fewest years of experience a posting insists on. 0 when it doesn't say. Wishes ("preferred", "a plus") don't count. */
 export function yearsRequired(posting: string): number {
   let most = 0;
   for (const whole of posting.split(/\n|(?<=[.;!?])\s+/)) {
-    const line = whole.replace(OTHER_WISH, ' ');
-    if (line.length > 600 || !/experience|background|track record|work(ed|ing)|in a |as an? /i.test(line)) continue;
+    const line = SIDE_WISHES.reduce((s, wish) => s.replace(wish, ' '), whole.replace(OTHER_WISH, ' '));
+    if (line.length > 600 || !/experience|\byoe\b|background|track record|work(ed|ing)|in a |as an? /i.test(whole))
+      continue;
     if (
       /prefer|nice to have|bonus|a plus\b|ideal|desired|not required|\b(we have|we've|we bring|our (company|team|firm|founders)|founded|combined|collective|for (over|more than|the (last|past)))\b[^.]{0,60}years/i.test(
         line,
@@ -68,6 +86,14 @@ export function yearsRequired(posting: string): number {
   return most;
 }
 
+/** You listed this senior-sounding title yourself, and it isn't more senior still: "Product manager" lets in "Product Manager", not "Senior Product Manager". */
+const askedFor = (title: string, roles: string[]) =>
+  roles.some((r) => {
+    if (!seniorTitle(r) || !wantedTitle(title, [r])) return false;
+    const words = new Set(plainText(r).split(' '));
+    return !seniorTitle(title.replace(/[\p{L}\p{N}]+/gu, (w) => (words.has(plainText(w)) ? ' ' : w)));
+  });
+
 /** Why a job is at the wrong level for someone starting out, or null when it isn't. */
 export function levelProblem(
   title: string,
@@ -77,7 +103,8 @@ export function levelProblem(
 ): string | null {
   if (!f.earlyCareer) return null;
   if (STUDENT.test(title) && !roles.some((r) => STUDENT.test(r))) return 'It is an internship';
-  if (seniorTitle(title)) return 'The title is for someone more senior';
+  if (seniorTitle(title) && !askedFor(title, [...roles, ...f.titleHasAny]))
+    return 'The title is for someone more senior';
   const years = posting ? yearsRequired(posting) : 0;
   return years > f.maxYears ? `It asks for ${years} years of experience` : null;
 }

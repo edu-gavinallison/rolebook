@@ -29,7 +29,7 @@
   // Rolebook looks for early-career jobs unless you say otherwise. If you have more experience, raise "maxYears", or set
   // "earlyCareer" to false to see every level.
   "filter": {
-    "earlyCareer": true, // Leaves out senior titles and internships.
+    "earlyCareer": true, // Leaves out senior titles and internships you didn't list above.
     "maxYears": 2, // Leaves out postings that insist on more years of experience than this.
     "titleHasNone": [], // Words you never want in a title, such as "sales".
     // Only if you want your own rules in place of "roles" and "locations" above. Whole words, capitals ignored.
