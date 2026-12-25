@@ -4,6 +4,7 @@ process.env.TEST_DEMO = '1';
 await import('./setup.ts');
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import type { AddressInfo } from 'node:net';
 
 const { createServer } = await import('../server/http.ts');
@@ -110,6 +111,9 @@ before(async () => {
       form: El;
       constructor(form: El) {
         this.form = form;
+      }
+      get(name: string) {
+        return new Map(this as unknown as Iterable<[string, string]>).get(name) ?? null;
       }
       *[Symbol.iterator]() {
         for (const e of this.form.all()) {
@@ -241,4 +245,19 @@ test('a posting that is too long is refused, not cut', async () => {
   });
   assert.equal(res.status, 400);
   assert.match(((await res.json()) as any).error, /too long to save/);
+});
+
+test('the sign-in page sends the token that was typed', async () => {
+  // The form is built from the real page, so the script and the page can't drift apart.
+  const html = fs.readFileSync(new URL('../web/signin.html', import.meta.url), 'utf8');
+  const form = (parts.form = new El('form'));
+  for (const [, attributes] of html.matchAll(/<input\s([^>]*)>/g)) {
+    const input = new El('input');
+    for (const [, k, v] of attributes.matchAll(/([\w-]+)="([^"]*)"/g)) input.setAttribute(k, v);
+    input.value = 'the-token-that-was-typed';
+    form.append(input);
+  }
+  await import('../web/signin.js' as string);
+  await form.listeners.submit({ preventDefault: () => {} });
+  assert.deepEqual(sent.at(-1), { path: '/api/signin', body: { token: 'the-token-that-was-typed' } });
 });

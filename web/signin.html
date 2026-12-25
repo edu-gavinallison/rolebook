@@ -14,7 +14,14 @@
         <img src="/icon.svg" alt="" width="48" height="48" />
         <h1>Sign in to Rolebook</h1>
         <label for="token">Token</label>
-        <input id="token" type="password" autocomplete="current-password" required aria-describedby="help error" />
+        <input
+          id="token"
+          name="token"
+          type="password"
+          autocomplete="current-password"
+          required
+          aria-describedby="help error"
+        />
         <p id="help" class="quiet">It's the ROLEBOOK_TOKEN in your .env file.</p>
         <p id="error" class="bad" role="alert"></p>
         <button class="primary">Sign in</button>
