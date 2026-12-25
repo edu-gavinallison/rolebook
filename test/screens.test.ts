@@ -184,3 +184,61 @@ test('each step of Setup opens', async () => {
     await until(() => main.all().some((e) => e.tag === 'button' && e.textContent === label));
   }
 });
+
+test('every copy button works, also where the browser keeps its clipboard to itself', async () => {
+  await open('#/people', /^People$/);
+  // Over plain http from a phone there is no navigator.clipboard, just as here.
+  const before = copied.length;
+  await button(/^Copy LinkedIn message$/).listeners.click({});
+  await until(() => copied.length > before);
+  assert.match(page.getElementById('toast').textContent, /^Copied\. Nothing was sent\.$/);
+});
+
+test('notes save only what you changed, and never over a newer note from another device', async () => {
+  const patch = (body: object) =>
+    realFetch(`${base}/api/jobs/1`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  await patch({ notes: '', next_step: 'Call them' });
+  await open('#/role/1', /^Customer Success Associate$/);
+  const notes = main.all().find((e) => e.id === 'notes')!;
+  const form = main.all().find((e) => e.tag === 'form' && e.all().includes(notes))!;
+  const type = async (text: string): Promise<string> => {
+    notes.value = text;
+    form.listeners.input({});
+    form.listeners.submit({ preventDefault: () => {} });
+    const said = () => form.all().find((e) => e.attributes.role === 'status')!.textContent;
+    await until(() => /^(Saved|Not saved)\./.test(said()));
+    return said();
+  };
+  await patch({ next_step: 'Send the form' }); // On the phone, while this page is open.
+  assert.equal(await type('From the laptop'), 'Saved.');
+  assert.deepEqual(Object.keys(sent.at(-1)!.body), ['notes', 'was']);
+  const job = async () => ((await (await realFetch(`${base}/api/jobs/1`)).json()) as any).job;
+  assert.equal((await job()).next_step, 'Send the form');
+
+  await patch({ notes: 'From the phone' });
+  assert.match(await type('From the laptop again'), /^Not saved\. This was changed in another window/);
+  assert.equal((await job()).notes, 'From the phone');
+  delete form.dataset.changed;
+});
+
+test('when finding people fails, the People tab says why', async () => {
+  const { run } = await import('../server/db.ts');
+  run(`UPDATE jobs SET people_problem = 'Your credit balance is too low.' WHERE id = 1`);
+  await open('#/role/1', /^Customer Success Associate$/);
+  assert.match(main.textContent, /Finding people didn't work\. Your credit balance is too low\./);
+  run('UPDATE jobs SET people_problem = NULL');
+});
+
+test('a posting that is too long is refused, not cut', async () => {
+  const res = await realFetch(`${base}/api/jobs`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ company: 'Long (demo)', title: 'Baker', posting_text: 'x'.repeat(60_001) }),
+  });
+  assert.equal(res.status, 400);
+  assert.match(((await res.json()) as any).error, /too long to save/);
+});

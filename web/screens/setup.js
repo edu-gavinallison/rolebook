@@ -529,8 +529,12 @@ export async function setupScreen() {
               );
             }
             changes = {};
-            if (!done.about) tab = 'about';
-            await saved('Settings saved.');
+            const { values } = (await call('setup')).form;
+            const missing = [!values.name && 'your name', !values.search.roles.length && 'a job title'].filter(Boolean);
+            if (!missing.length && !done.about) tab = 'about';
+            await saved(
+              missing.length ? `Saved. Add ${missing.join(' and ')} to finish this step.` : 'Settings saved.',
+            );
           },
           { class: 'primary' },
         ),
@@ -674,7 +678,9 @@ export async function setupScreen() {
   const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
   /** The key goes in a file, never through this page, so these are steps rather than a box to type in. */
   const connectSteps = () => [
-    h('p', { class: 'warn small' }, 'Not connected yet. You can finish the three setup steps without it.'),
+    // This is the Setup screen, so the pointer to it is left out.
+    h('p', { class: 'warn small' }, `Not connected yet. ${state.aiProblem.replace(/ The Setup screen .*$/, '')}`),
+    h('p', { class: 'quiet small' }, 'You can finish the three setup steps without it.'),
     h(
       'ol',
       { class: 'steps' },
@@ -709,9 +715,9 @@ export async function setupScreen() {
 
   function claudeCard() {
     const { purposes, days } = data.usage;
-    const { autopilot, companyCheck, spentToday } = state.schedule;
+    const { autopilot, companyCheck, weekly, spentToday } = state.schedule;
     const limit = autopilot.maxCostPerDayUsd;
-    const byItself = companyCheck.enabled && autopilot.enabled;
+    const byItself = (companyCheck.enabled && autopilot.enabled) || weekly.enabled;
     const reached = spentToday >= limit;
     const most = Math.max(...days.map((d) => d.cost));
     const total = purposes.reduce((sum, p) => sum + p.cost, 0);
@@ -754,10 +760,10 @@ export async function setupScreen() {
           'p',
           { class: 'quiet small' },
           !byItself
-            ? 'Automatic use is off, apart from the weekly web search if you have that on.'
+            ? 'Automatic use is off.'
             : reached
-              ? 'Limit reached. Automatic work starts again tomorrow. Buttons you press still work.'
-              : `$${(limit - spentToday).toFixed(2)} left for automatic work. Buttons you press still work past the limit.`,
+              ? 'Limit reached. Automatic work and "Find and prepare jobs" start again tomorrow. The buttons on a job and "Search the web" still work.'
+              : `$${(limit - spentToday).toFixed(2)} left for automatic work and "Find and prepare jobs". The buttons on a job and "Search the web" work past the limit.`,
         ),
       ),
       days.filter((d) => d.cost).length > 1 &&

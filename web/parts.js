@@ -148,11 +148,26 @@ export const addRole = () =>
   );
 
 export async function copy(text) {
+  let done = false;
   try {
     await navigator.clipboard.writeText(text);
-    toast('Copied. Nothing was sent.');
+    done = true;
   } catch {
-    toast("Your browser didn't allow copying. Select the text instead.");
+    done = copyTheOldWay(text);
+  }
+  toast(done ? 'Copied. Nothing was sent.' : "Your browser didn't allow copying. Select the text instead.");
+}
+/** Browsers keep the clipboard for https pages and this computer, so a phone on your network needs the older way. */
+function copyTheOldWay(text) {
+  const from = document.activeElement;
+  const box = h('textarea', { value: text, readOnly: true, 'aria-hidden': 'true', class: 'off-screen' });
+  document.body.append(box);
+  box.select();
+  try {
+    return document.execCommand('copy');
+  } finally {
+    box.remove();
+    if (from instanceof HTMLElement) from.focus();
   }
 }
 

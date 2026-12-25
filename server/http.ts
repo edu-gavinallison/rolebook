@@ -220,10 +220,9 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       // The link is optional here, so a role someone told you about can go on the board too.
       const row = toJobRow({ ...body, url: body.url || 'https://example.com/' });
       if (!row) throw new HttpError(400, 'Add a company, a title, and a link that starts with http:// or https://.');
-      const posting =
-        String(body.posting_text ?? '')
-          .trim()
-          .slice(0, 60_000) || null;
+      const posting = String(body.posting_text ?? '').trim() || null;
+      if (posting && posting.length > 60_000)
+        throw new HttpError(400, 'That posting is too long to save. The most is 60,000 characters.');
       const { ids } = addJobs(
         [{ ...row, url: body.url ? row.url : null, posting_text: posting, posting_typed: posting ? 1 : 0 }],
         'you',

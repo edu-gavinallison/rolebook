@@ -116,8 +116,12 @@ export function updateJob(id: number, body: Record<string, unknown>) {
   const job = jobById(id);
   if (!job) throw new Error("That role isn't on the board any more.");
   const set: [string, string | number | null][] = [];
+  const was = (body.was ?? {}) as Record<string, unknown>;
   for (const key of EDITABLE) {
     if (!(key in body)) continue;
+    // Your page says what it was showing. If that has changed since, on your phone say, neither text is thrown away.
+    if (key in was && String(was[key] ?? '').trim() !== (job[key] ?? ''))
+      throw new Error('This was changed in another window or on another device. Copy your text, then reload the page.');
     const value = String(body[key] ?? '').trim() || null;
     const most = key === 'posting_text' ? 60_000 : key === 'notes' ? 20_000 : 4000;
     if (value && value.length > most)

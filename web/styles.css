@@ -1041,3 +1041,15 @@ dialog .row {
     animation-duration: 6s;
   }
 }
+/* Holds text for a moment while it's copied. */
+.off-screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px; /* Anything smaller makes a phone zoom in. */
+}
