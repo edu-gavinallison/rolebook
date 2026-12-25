@@ -11,7 +11,10 @@ export function fillPrompt(name: string, values: Record<string, string>): string
   const text = fs.readFileSync(fs.existsSync(mine) ? mine : path.join(config.promptsDir, `${name}.md`), 'utf8');
   // One pass, so a {{word}} inside someone's posting is left as plain text.
   return text.replace(/<!--[\s\S]*?-->\s*/g, '').replace(/\{\{(\w+)\}\}/g, (_, key) => {
-    if (!Object.hasOwn(values, key)) throw new Error(`prompts/${name}.md uses {{${key}}}, which Rolebook doesn't provide. Available: ${Object.keys(values).join(', ')}.`);
+    if (!Object.hasOwn(values, key))
+      throw new Error(
+        `prompts/${name}.md uses {{${key}}}, which Rolebook doesn't provide. Available: ${Object.keys(values).join(', ')}.`,
+      );
     return values[key];
   });
 }
@@ -22,7 +25,8 @@ export function untrusted(text: string, maxLength = 9000): string {
   return `<${tag}>\n${text.slice(0, maxLength)}\n</${tag}>`;
 }
 
-export const bullets = (items: string[], empty = '(none)') => (items.length ? items.map((i) => `- ${i}`).join('\n') : empty);
+export const bullets = (items: string[], empty = '(none)') =>
+  items.length ? items.map((i) => `- ${i}`).join('\n') : empty;
 
 /** What the person is looking for, from settings.jsonc. No name or résumé in it. */
 export function targetsText(s: Settings): string {
@@ -34,5 +38,7 @@ export function targetsText(s: Settings): string {
     `Industries: ${industries.length ? industries.join('; ') : 'any'}`,
     avoid.length && `Avoid: ${avoid.join('; ')}`,
     notes && `Notes: ${notes}`,
-  ].filter(Boolean).join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 }

@@ -19,17 +19,33 @@ export const testing = { allowPrivate: false };
 
 const blocked = new net.BlockList();
 for (const [ip, bits] of [
-  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
-  ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15],
-  ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
-] as const) blocked.addSubnet(ip, bits, 'ipv4');
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.88.99.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 4],
+  ['240.0.0.0', 4],
+] as const)
+  blocked.addSubnet(ip, bits, 'ipv4');
 
 /** Is this address on the open internet, rather than this computer or a home or office network? */
 export function isPublicAddress(ip: string): boolean {
   const kind = net.isIP(ip);
   if (kind === 4) return !blocked.check(ip, 'ipv4');
   // Only the global IPv6 range, minus the prefixes that wrap an IPv4 address or are set aside for documentation.
-  if (kind === 6) return /^[23]/i.test(ip) && ip.split(':')[0].length === 4 && !/^(2002|2001:0{0,3}:|2001::|2001:0?db8|3fff)/i.test(ip);
+  if (kind === 6)
+    return (
+      /^[23]/i.test(ip) && ip.split(':')[0].length === 4 && !/^(2002|2001:0{0,3}:|2001::|2001:0?db8|3fff)/i.test(ip)
+    );
   return false;
 }
 
@@ -54,7 +70,8 @@ export function checkUrl(link: string): URL {
 const safeLookup: net.LookupFunction = (hostname, options, done) => {
   dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
     if (err) return done(err, '', 4);
-    if (!testing.allowPrivate && addresses.some((a) => !isPublicAddress(a.address))) return done(new Error("Links to private addresses aren't allowed."), '', 4);
+    if (!testing.allowPrivate && addresses.some((a) => !isPublicAddress(a.address)))
+      return done(new Error("Links to private addresses aren't allowed."), '', 4);
     if ((options as dns.LookupOptions).all) return (done as any)(null, addresses);
     done(null, addresses[0].address, addresses[0].family);
   });
@@ -66,41 +83,67 @@ export interface Page {
   body: string;
 }
 
-function requestOnce(url: URL, accept: string, timeoutMs: number, maxBytes: number): Promise<{ status: number; location?: string; body: string }> {
+function requestOnce(
+  url: URL,
+  accept: string,
+  timeoutMs: number,
+  maxBytes: number,
+): Promise<{ status: number; location?: string; body: string }> {
   return new Promise((resolve, reject) => {
     const lib = url.protocol === 'https:' ? https : http;
-    const req = lib.get(url, { lookup: safeLookup, signal: AbortSignal.timeout(timeoutMs), headers: { 'user-agent': USER_AGENT, accept, 'accept-encoding': 'gzip, br', 'accept-language': 'en' } }, (res) => {
-      const status = res.statusCode ?? 0;
-      if (status >= 300 && status < 400 && res.headers.location) {
-        res.destroy();
-        return resolve({ status, location: res.headers.location, body: '' });
-      }
-      const encoding = res.headers['content-encoding'];
-      const stream = encoding === 'gzip' ? res.pipe(zlib.createGunzip()) : encoding === 'br' ? res.pipe(zlib.createBrotliDecompress()) : res;
-      const chunks: Buffer[] = [];
-      let size = 0;
-      stream.on('data', (c: Buffer) => {
-        // Counted after unpacking, so a small file can't unpack into a huge one.
-        if ((size += c.length) > maxBytes) {
-          req.destroy();
-          return reject(new Error('That page is too large to read.'));
+    const req = lib.get(
+      url,
+      {
+        lookup: safeLookup,
+        signal: AbortSignal.timeout(timeoutMs),
+        headers: { 'user-agent': USER_AGENT, accept, 'accept-encoding': 'gzip, br', 'accept-language': 'en' },
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        if (status >= 300 && status < 400 && res.headers.location) {
+          res.destroy();
+          return resolve({ status, location: res.headers.location, body: '' });
         }
-        chunks.push(c);
-      });
-      stream.on('end', () => resolve({ status, body: Buffer.concat(chunks).toString('utf8') }));
-      stream.on('error', reject);
-      res.on('error', reject);
-    });
+        const encoding = res.headers['content-encoding'];
+        const stream =
+          encoding === 'gzip'
+            ? res.pipe(zlib.createGunzip())
+            : encoding === 'br'
+              ? res.pipe(zlib.createBrotliDecompress())
+              : res;
+        const chunks: Buffer[] = [];
+        let size = 0;
+        stream.on('data', (c: Buffer) => {
+          // Counted after unpacking, so a small file can't unpack into a huge one.
+          if ((size += c.length) > maxBytes) {
+            req.destroy();
+            return reject(new Error('That page is too large to read.'));
+          }
+          chunks.push(c);
+        });
+        stream.on('end', () => resolve({ status, body: Buffer.concat(chunks).toString('utf8') }));
+        stream.on('error', reject);
+        res.on('error', reject);
+      },
+    );
     req.on('error', reject);
   });
 }
 
 /** Fetch a page or API answer. Throws when the address isn't allowed or can't be reached. */
-export async function fetchText(link: string, opts: { accept?: string; timeoutMs?: number; maxBytes?: number } = {}): Promise<Page> {
+export async function fetchText(
+  link: string,
+  opts: { accept?: string; timeoutMs?: number; maxBytes?: number } = {},
+): Promise<Page> {
   if (config.demo) throw new Error('The demo never uses the network.');
   let url = checkUrl(link);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const res = await requestOnce(url, opts.accept ?? 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', opts.timeoutMs ?? 20_000, opts.maxBytes ?? MAX_PAGE);
+    const res = await requestOnce(
+      url,
+      opts.accept ?? 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
+      opts.timeoutMs ?? 20_000,
+      opts.maxBytes ?? MAX_PAGE,
+    );
     if (!res.location) return { status: res.status, url: url.href, body: res.body };
     url = checkUrl(new URL(res.location, url).href);
   }
@@ -158,7 +201,11 @@ export async function mayRead(link: string): Promise<boolean> {
   if (!entry || Date.now() - entry.at > 24 * 3_600_000) {
     let text: string | null = null;
     try {
-      const r = await fetchText(`${url.origin}/robots.txt`, { accept: 'text/plain,*/*', timeoutMs: 10_000, maxBytes: MAX_ROBOTS });
+      const r = await fetchText(`${url.origin}/robots.txt`, {
+        accept: 'text/plain,*/*',
+        timeoutMs: 10_000,
+        maxBytes: MAX_ROBOTS,
+      });
       text = r.status === 200 ? r.body : r.status >= 500 || r.status === 429 ? null : '';
     } catch {
       /* Unreachable: treated as "not now". */

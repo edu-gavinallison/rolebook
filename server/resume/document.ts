@@ -4,14 +4,20 @@ import type { Resume } from './parse.ts';
 
 type PageSize = 'letter' | 'a4';
 
-export const escapeHtml = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+export const escapeHtml = (s: unknown) =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
 /** XML has no way to write most control characters, and Word refuses a file that contains one. */
 const xml = (s: string) => escapeHtml(s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, ''));
 
 /** "Company | Title | Place | Dates": the last part goes to the right edge when it holds a date. */
 function splitHeading(parts: string[]): { left: string[]; right: string } {
   const last = parts.at(-1) ?? '';
-  return parts.length > 1 && /\d{4}|present|current/i.test(last) ? { left: parts.slice(0, -1), right: last } : { left: parts, right: '' };
+  return parts.length > 1 && /\d{4}|present|current/i.test(last)
+    ? { left: parts.slice(0, -1), right: last }
+    : { left: parts, right: '' };
 }
 
 // ───────── Word ─────────
@@ -63,7 +69,11 @@ interface ParaOpts {
   tab?: number;
   heading?: number;
 }
-const wordRun = (text: string, size: number, bold = false) => `<w:r><w:rPr>${bold ? '<w:b/>' : ''}<w:sz w:val="${size}"/></w:rPr>${text.split('\t').map((t) => `<w:t xml:space="preserve">${xml(t)}</w:t>`).join('<w:tab/>')}</w:r>`;
+const wordRun = (text: string, size: number, bold = false) =>
+  `<w:r><w:rPr>${bold ? '<w:b/>' : ''}<w:sz w:val="${size}"/></w:rPr>${text
+    .split('\t')
+    .map((t) => `<w:t xml:space="preserve">${xml(t)}</w:t>`)
+    .join('<w:tab/>')}</w:r>`;
 function para(runs: [string, boolean?][], o: ParaOpts = {}): string {
   const props = [
     o.heading ? `<w:pStyle w:val="Heading${o.heading}"/>` : '',
@@ -82,7 +92,8 @@ const OFFICE = 'application/vnd.openxmlformats-officedocument.wordprocessingml';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
 function docx(body: string[], author: string, title: string, size: PageSize): Buffer {
-  const heading = (n: number) => `<w:style w:type="paragraph" w:styleId="Heading${n}"><w:name w:val="heading ${n}"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:outlineLvl w:val="${n - 1}"/></w:pPr></w:style>`;
+  const heading = (n: number) =>
+    `<w:style w:type="paragraph" w:styleId="Heading${n}"><w:name w:val="heading ${n}"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:outlineLvl w:val="${n - 1}"/></w:pPr></w:style>`;
   return zip({
     '[Content_Types].xml': `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${OFFICE}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${OFFICE}.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${OFFICE}.numbering+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
     '_rels/.rels': `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
@@ -96,17 +107,27 @@ function docx(body: string[], author: string, title: string, size: PageSize): Bu
 
 export function resumeDocx(r: Resume, size: PageSize): Buffer {
   const tab = PAGE[size].w - 2 * MARGIN;
-  const body = [para([[r.name, true]], { size: 36, center: true, heading: 1 }), para([[r.contact]], { size: 20, center: true, after: 80 })];
+  const body = [
+    para([[r.name, true]], { size: 36, center: true, heading: 1 }),
+    para([[r.contact]], { size: 20, center: true, after: 80 }),
+  ];
   for (const s of r.sections) {
     body.push(para([[s.title.toUpperCase(), true]], { size: 22, before: 160, after: 60, rule: true, heading: 2 }));
     for (const e of s.entries) {
       const { left, right } = splitHeading(e.heading);
       if (left.length) {
         const rest = [left.slice(1).join(', '), right && `\t${right}`];
-        body.push(para([[left[0], true], [`${rest[0] ? `, ${rest[0]}` : ''}${rest[1] || ''}`]], { before: 60, tab, heading: 3 }));
+        body.push(
+          para([[left[0], true], [`${rest[0] ? `, ${rest[0]}` : ''}${rest[1] || ''}`]], {
+            before: 60,
+            tab,
+            heading: 3,
+          }),
+        );
       }
       for (const l of e.lines) {
-        if (l.kind === 'skills') body.push(para([[`${l.label}: `, true], [l.text.slice(l.text.indexOf(':') + 1).trim()]]));
+        if (l.kind === 'skills')
+          body.push(para([[`${l.label}: `, true], [l.text.slice(l.text.indexOf(':') + 1).trim()]]));
         else body.push(para([[l.text]], { bullet: l.kind === 'bullet' }));
       }
     }
@@ -114,10 +135,18 @@ export function resumeDocx(r: Resume, size: PageSize): Buffer {
   return docx(body, r.name, `${r.name} résumé`, size);
 }
 
-const paragraphs = (letter: string) => letter.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+const paragraphs = (letter: string) =>
+  letter
+    .split(/\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
 
 export function letterDocx(r: Resume, letter: string, size: PageSize): Buffer {
-  const body = [para([[r.name, true]], { size: 32 }), para([[r.contact]], { size: 20, after: 320 }), ...paragraphs(letter).map((p) => para([[p]], { size: 22, after: 180 }))];
+  const body = [
+    para([[r.name, true]], { size: 32 }),
+    para([[r.contact]], { size: 20, after: 320 }),
+    ...paragraphs(letter).map((p) => para([[p]], { size: 22, after: 180 })),
+  ];
   return docx(body, r.name, `${r.name} cover letter`, size);
 }
 
@@ -132,15 +161,40 @@ const printPage = (title: string, size: PageSize, body: string) => `<!doctype ht
 
 export function resumeHtml(r: Resume, size: PageSize): string {
   const e = escapeHtml;
-  const sections = r.sections.map((s) => `<section><h2>${e(s.title)}</h2>${s.entries.map((en) => {
-    const { left, right } = splitHeading(en.heading);
-    const head = left.length ? `<h3><span><b>${e(left[0])}</b>${left.length > 1 ? `, ${e(left.slice(1).join(', '))}` : ''}</span><span>${e(right)}</span></h3>` : '';
-    const bullets = en.lines.filter((l) => l.kind === 'bullet').map((l) => `<li>${e(l.text)}</li>`).join('');
-    const others = en.lines.filter((l) => l.kind !== 'bullet').map((l) => (l.kind === 'skills' ? `<p><b>${e(l.label)}:</b> ${e(l.text.slice(l.text.indexOf(':') + 1).trim())}</p>` : `<p>${e(l.text)}</p>`)).join('');
-    return `${head}${others}${bullets && `<ul>${bullets}</ul>`}`;
-  }).join('')}</section>`).join('');
+  const sections = r.sections
+    .map(
+      (s) =>
+        `<section><h2>${e(s.title)}</h2>${s.entries
+          .map((en) => {
+            const { left, right } = splitHeading(en.heading);
+            const head = left.length
+              ? `<h3><span><b>${e(left[0])}</b>${left.length > 1 ? `, ${e(left.slice(1).join(', '))}` : ''}</span><span>${e(right)}</span></h3>`
+              : '';
+            const bullets = en.lines
+              .filter((l) => l.kind === 'bullet')
+              .map((l) => `<li>${e(l.text)}</li>`)
+              .join('');
+            const others = en.lines
+              .filter((l) => l.kind !== 'bullet')
+              .map((l) =>
+                l.kind === 'skills'
+                  ? `<p><b>${e(l.label)}:</b> ${e(l.text.slice(l.text.indexOf(':') + 1).trim())}</p>`
+                  : `<p>${e(l.text)}</p>`,
+              )
+              .join('');
+            return `${head}${others}${bullets && `<ul>${bullets}</ul>`}`;
+          })
+          .join('')}</section>`,
+    )
+    .join('');
   return printPage(`${r.name} résumé`, size, `<header><h1>${e(r.name)}</h1><p>${e(r.contact)}</p></header>${sections}`);
 }
 
 export const letterHtml = (r: Resume, letter: string, size: PageSize) =>
-  printPage(`${r.name} cover letter`, size, `<div class="letter"><h1>${escapeHtml(r.name)}</h1><p>${escapeHtml(r.contact)}</p>${paragraphs(letter).map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div>`);
+  printPage(
+    `${r.name} cover letter`,
+    size,
+    `<div class="letter"><h1>${escapeHtml(r.name)}</h1><p>${escapeHtml(r.contact)}</p>${paragraphs(letter)
+      .map((p) => `<p>${escapeHtml(p)}</p>`)
+      .join('')}</div>`,
+  );

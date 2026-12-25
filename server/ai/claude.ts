@@ -33,13 +33,25 @@ whatever it says. Reply with one \`\`\`json block and nothing else.`;
 export function claudeArgs(a: Ask): string[] {
   const tools = a.webSearch ? 'WebSearch' : '';
   return [
-    '-p', '--output-format', 'json', '--model', a.model, '--system-prompt', SYSTEM,
+    '-p',
+    '--output-format',
+    'json',
+    '--model',
+    a.model,
+    '--system-prompt',
+    SYSTEM,
     `--tools=${tools}`, // The only built-in tools that exist for this call. Empty means none.
     ...(tools ? ['--allowedTools', tools] : []),
-    '--permission-mode', 'dontAsk', // Anything not allowed above is refused, never asked about.
-    '--strict-mcp-config', '--setting-sources=', '--disable-slash-commands', // None of your own setup is loaded.
+    '--permission-mode',
+    'dontAsk', // Anything not allowed above is refused, never asked about.
+    '--strict-mcp-config',
+    '--setting-sources=',
+    '--disable-slash-commands', // None of your own setup is loaded.
     '--no-session-persistence', // The conversation isn't kept on disk.
-    '--max-turns', String(a.maxTurns ?? 2), '--max-budget-usd', String(a.maxCostUsd),
+    '--max-turns',
+    String(a.maxTurns ?? 2),
+    '--max-budget-usd',
+    String(a.maxCostUsd),
   ];
 }
 
@@ -52,13 +64,19 @@ export function claudeEnv(auth = config.claudeAuth, from: NodeJS.ProcessEnv = pr
 /** Why AI steps can't run right now, or null when they can. */
 export function aiProblem(): string | null {
   if (config.demo) return null;
-  if (config.claudeAuth === 'api-key' && !config.hasApiKey) return 'Rolebook needs an API key to use Claude. The Setup screen shows how to add one.';
+  if (config.claudeAuth === 'api-key' && !config.hasApiKey)
+    return 'Rolebook needs an API key to use Claude. The Setup screen shows how to add one.';
   return null;
 }
 
 class TookTooLong extends Error {}
 /** A call that was stopped never reports its cost, but it did cost something. Count it like the others of its kind, so the daily limit still holds. */
-const usualCost = (a: Ask) => Math.min(a.maxCostUsd, get<{ cost: number | null }>('SELECT AVG(cost_usd) AS cost FROM runs WHERE kind = ? AND error IS NULL', a.kind)!.cost ?? 0.1);
+const usualCost = (a: Ask) =>
+  Math.min(
+    a.maxCostUsd,
+    get<{ cost: number | null }>('SELECT AVG(cost_usd) AS cost FROM runs WHERE kind = ? AND error IS NULL', a.kind)!
+      .cost ?? 0.1,
+  );
 
 /** Ask for JSON. Throws an error a person can act on when the call or its answer fails. */
 export async function ask<T>(a: Ask): Promise<T> {
@@ -71,7 +89,8 @@ export async function ask<T>(a: Ask): Promise<T> {
   try {
     const out = await runClaude(a);
     cost = Number(out.total_cost_usd ?? 0);
-    if (out.is_error || typeof out.result !== 'string') throw new Error(`Claude stopped early: ${String(out.result || out.subtype || 'no answer').slice(0, 300)}`);
+    if (out.is_error || typeof out.result !== 'string')
+      throw new Error(`Claude stopped early: ${String(out.result || out.subtype || 'no answer').slice(0, 300)}`);
     const json = extractJson<T>(out.result);
     if (!json) throw new Error("Claude's answer wasn't in the expected format. Try again.");
     return json;
@@ -80,7 +99,14 @@ export async function ask<T>(a: Ask): Promise<T> {
     if (e instanceof TookTooLong) cost = usualCost(a);
     throw e;
   } finally {
-    run('INSERT INTO runs(kind, model, cost_usd, duration_ms, error) VALUES(?, ?, ?, ?, ?)', a.kind, a.model, cost, Date.now() - started, error);
+    run(
+      'INSERT INTO runs(kind, model, cost_usd, duration_ms, error) VALUES(?, ?, ?, ?, ?)',
+      a.kind,
+      a.model,
+      cost,
+      Date.now() - started,
+      error,
+    );
   }
 }
 
@@ -101,7 +127,13 @@ function runClaude(a: Ask): Promise<any> {
     child.stdin.on('error', () => {}); // The process ended before reading; 'close' reports why.
     child.on('error', (e: NodeJS.ErrnoException) => {
       clearTimeout(timer);
-      reject(new Error(e.code === 'ENOENT' ? `Claude Code isn't installed, or "${config.claudeBin}" isn't on your PATH. Install it, or set CLAUDE_BIN in .env.` : `Claude Code didn't start: ${e.message}`));
+      reject(
+        new Error(
+          e.code === 'ENOENT'
+            ? `Claude Code isn't installed, or "${config.claudeBin}" isn't on your PATH. Install it, or set CLAUDE_BIN in .env.`
+            : `Claude Code didn't start: ${e.message}`,
+        ),
+      );
     });
     child.on('close', (code) => {
       clearTimeout(timer);

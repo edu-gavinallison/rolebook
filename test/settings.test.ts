@@ -11,18 +11,30 @@ const example = fs.readFileSync(path.join(config.exampleDir, 'settings.jsonc'), 
 
 test('the example settings are valid and show every option', () => {
   assert.deepEqual(parseSettings(example).problems, []);
-  const keys = (o: any, at = ''): string[] => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? keys(v, `${at}${k}.`) : [`${at}${k}`]));
+  const keys = (o: any, at = ''): string[] =>
+    Object.entries(o).flatMap(([k, v]) =>
+      v && typeof v === 'object' && !Array.isArray(v) ? keys(v, `${at}${k}.`) : [`${at}${k}`],
+    );
   assert.deepEqual(keys(JSON.parse(stripComments(example))).sort(), keys(DEFAULTS).sort());
 });
 
 test('docs/configuration.md mentions every option', () => {
   const docs = fs.readFileSync(path.join(config.promptsDir, '../docs/configuration.md'), 'utf8');
-  const keys = (o: any, at = ''): string[] => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) && at === '' ? keys(v, `${k}.`) : [`${at}${k}`]));
-  assert.deepEqual(keys(DEFAULTS).filter((k) => !docs.includes(`\`${k}\``)), []);
+  const keys = (o: any, at = ''): string[] =>
+    Object.entries(o).flatMap(([k, v]) =>
+      v && typeof v === 'object' && !Array.isArray(v) && at === '' ? keys(v, `${k}.`) : [`${at}${k}`],
+    );
+  assert.deepEqual(
+    keys(DEFAULTS).filter((k) => !docs.includes(`\`${k}\``)),
+    [],
+  );
 });
 
 test('comments and trailing commas are fine, and text that looks like a comment survives', () => {
-  assert.deepEqual(JSON.parse(stripComments('{ "a": "http://x//y", /* no */ "b": [1, 2,], // no\n }')), { a: 'http://x//y', b: [1, 2] });
+  assert.deepEqual(JSON.parse(stripComments('{ "a": "http://x//y", /* no */ "b": [1, 2,], // no\n }')), {
+    a: 'http://x//y',
+    b: [1, 2],
+  });
 });
 
 test('mistakes are explained', () => {
@@ -53,10 +65,15 @@ test('a finished profile has no problems', async () => {
 
 test('details left over from the example person are named', async () => {
   await writeProfile();
-  for (const name of ['settings.jsonc', 'about.md', 'resume.md']) // Only the name was changed.
-    fs.writeFileSync(path.join(config.profileDir, name), fs.readFileSync(path.join(config.exampleDir, name), 'utf8').replaceAll('Alex Rivera', 'Pat Tester'));
+  for (const name of ['settings.jsonc', 'about.md', 'resume.md'])
+    // Only the name was changed.
+    fs.writeFileSync(
+      path.join(config.profileDir, name),
+      fs.readFileSync(path.join(config.exampleDir, name), 'utf8').replaceAll('Alex Rivera', 'Pat Tester'),
+    );
   const said = loadProfile().problems.join('\n');
-  for (const part of ['places', 'job titles', 'your school', 'about.md still has', 'resume.md still has']) assert.ok(said.includes(part), part);
+  for (const part of ['places', 'job titles', 'your school', 'about.md still has', 'resume.md still has'])
+    assert.ok(said.includes(part), part);
   await writeProfile();
 });
 

@@ -11,7 +11,9 @@ export interface JobRow {
 }
 
 export const text = (v: unknown, max = 300): string | null => {
-  const s = String(v ?? '').replace(/\s+/g, ' ').trim();
+  const s = String(v ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
   return s && !/^(null|unknown|n\/a|none|not (shown|listed|stated))$/i.test(s) ? s.slice(0, max) : null;
 };
 
@@ -52,14 +54,23 @@ export function toJobRow(r: any, today = new Date()): JobRow | null {
   const title = text(r?.title, 200);
   const url = webUrl(r?.url);
   if (!company || !title || !url) return null;
-  return { company, title, url, location: text(r.location), work_mode: workMode(r.work_mode ?? r.location), salary: text(r.salary), posted_at: isoDate(r.posted_at, today) };
+  return {
+    company,
+    title,
+    url,
+    location: text(r.location),
+    work_mode: workMode(r.work_mode ?? r.location),
+    salary: text(r.salary),
+    posted_at: isoDate(r.posted_at, today),
+  };
 }
 
 /** Drop tracking codes, the # part and trailing slashes, so two links to one posting compare equal. */
 export function plainUrl(link: string | null | undefined): string {
   try {
     const u = new URL(link ?? '');
-    for (const k of [...u.searchParams.keys()]) if (/^(utm_|gh_src|source$|src$|ref$|lever-source|trk)/i.test(k)) u.searchParams.delete(k);
+    for (const k of [...u.searchParams.keys()])
+      if (/^(utm_|gh_src|source$|src$|ref$|lever-source|trk)/i.test(k)) u.searchParams.delete(k);
     return `${u.hostname.replace(/^www\./, '')}${u.pathname.replace(/\/+$/, '')}${u.search}`.toLowerCase();
   } catch {
     return '';
@@ -68,13 +79,21 @@ export function plainUrl(link: string | null | undefined): string {
 
 /** Letters and numbers only, without "Inc" and the like. Works for any alphabet. */
 export const plainText = (s: unknown) =>
-  String(s ?? '').toLowerCase().replace(/\b(inc|llc|ltd|corp|corporation|co|gmbh|plc|the)\b/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  String(s ?? '')
+    .toLowerCase()
+    .replace(/\b(inc|llc|ltd|corp|corporation|co|gmbh|plc|the)\b/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
 
 type Same = { company: string; title: string; url: string | null; location: string | null };
 /** The same posting? By link, else by company, title and place. One role in two cities is two postings. */
 export function sameJob(a: Same, b: Same): boolean {
   if (a.url && plainUrl(a.url) === plainUrl(b.url)) return true;
-  return plainText(a.company) === plainText(b.company) && plainText(a.title) === plainText(b.title) && (!a.location || !b.location || plainText(a.location) === plainText(b.location));
+  return (
+    plainText(a.company) === plainText(b.company) &&
+    plainText(a.title) === plainText(b.title) &&
+    (!a.location || !b.location || plainText(a.location) === plainText(b.location))
+  );
 }
 
 export function dedupe<T extends JobRow>(rows: T[]): T[] {

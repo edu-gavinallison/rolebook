@@ -4,7 +4,11 @@ form.addEventListener('submit', async (event) => {
   const error = document.getElementById('error');
   error.textContent = '';
   try {
-    const res = await fetch('/api/signin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: document.getElementById('token').value }) });
+    const res = await fetch('/api/signin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: document.getElementById('token').value }),
+    });
     if (res.ok) return location.replace('/');
     error.textContent = (await res.json()).error;
   } catch {

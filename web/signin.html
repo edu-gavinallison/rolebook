@@ -1,24 +1,24 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in to Rolebook</title>
-  <link rel="icon" type="image/svg+xml" href="/icon.svg">
-  <link rel="stylesheet" href="/styles.css">
-  <script type="module" src="/signin.js"></script>
-</head>
-<body class="signin">
-  <main>
-    <form id="form" class="card">
-      <img src="/icon.svg" alt="" width="48" height="48">
-      <h1>Sign in to Rolebook</h1>
-      <label for="token">Token</label>
-      <input id="token" type="password" autocomplete="current-password" required aria-describedby="help error">
-      <p id="help" class="quiet">It's the ROLEBOOK_TOKEN in your .env file.</p>
-      <p id="error" class="bad" role="alert"></p>
-      <button class="primary">Sign in</button>
-    </form>
-  </main>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in to Rolebook</title>
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/signin.js"></script>
+  </head>
+  <body class="signin">
+    <main>
+      <form id="form" class="card">
+        <img src="/icon.svg" alt="" width="48" height="48" />
+        <h1>Sign in to Rolebook</h1>
+        <label for="token">Token</label>
+        <input id="token" type="password" autocomplete="current-password" required aria-describedby="help error" />
+        <p id="help" class="quiet">It's the ROLEBOOK_TOKEN in your .env file.</p>
+        <p id="error" class="bad" role="alert"></p>
+        <button class="primary">Sign in</button>
+      </form>
+    </main>
+  </body>
 </html>

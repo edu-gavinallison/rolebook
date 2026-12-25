@@ -27,8 +27,10 @@ export function detectBoard(link: string | null | undefined): { system: System; 
   const host = u.hostname.toLowerCase();
   const first = u.pathname.split('/').filter(Boolean)[0];
   const eu = host.includes('.eu.') ? 'eu:' : '';
-  const found = (system: System, id: string | null | undefined) => (id && /^[\w.-]+$/.test(id) ? { system, board: eu + id } : null);
-  if (/^(job-)?boards(\.eu)?\.greenhouse\.io$/.test(host)) return found('greenhouse', first === 'embed' ? u.searchParams.get('for') : first);
+  const found = (system: System, id: string | null | undefined) =>
+    id && /^[\w.-]+$/.test(id) ? { system, board: eu + id } : null;
+  if (/^(job-)?boards(\.eu)?\.greenhouse\.io$/.test(host))
+    return found('greenhouse', first === 'embed' ? u.searchParams.get('for') : first);
   if (/^jobs(\.eu)?\.lever\.co$/.test(host)) return found('lever', first);
   if (host === 'jobs.ashbyhq.com') return found('ashby', first && decodeURIComponent(first));
   if (host === 'apply.workable.com') return found('workable', first);
@@ -66,7 +68,19 @@ export const PACE: Record<System, { width: number; pauseMs: number }> = {
 };
 
 /** Lever keeps the requirements in separate lists beside the description. */
-const leverText = (x: any) => [x.descriptionPlain, ...(Array.isArray(x.lists) ? x.lists : []).map((l: any) => `${l?.text ?? ''}\n${String(l?.content ?? '').replace(/<li>/g, '\n• ').replace(/<[^<>]{0,200}>/g, ' ')}`), x.additionalPlain].filter(Boolean).join('\n\n');
+const leverText = (x: any) =>
+  [
+    x.descriptionPlain,
+    ...(Array.isArray(x.lists) ? x.lists : []).map(
+      (l: any) =>
+        `${l?.text ?? ''}\n${String(l?.content ?? '')
+          .replace(/<li>/g, '\n• ')
+          .replace(/<[^<>]{0,200}>/g, ' ')}`,
+    ),
+    x.additionalPlain,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
 /** Every opening on one board. */
 export async function readBoard(system: System, board: string, get: GetJson = getJson): Promise<Opening[]> {
@@ -78,27 +92,75 @@ export async function readBoard(system: System, board: string, get: GetJson = ge
     if (r.status !== 200) throw new Error(`the board answered HTTP ${r.status}`);
     return r.json;
   };
-  const rows: { title: unknown; url: unknown; location: string | null; posted: unknown; remote: boolean; text?: () => string }[] = [];
+  const rows: {
+    title: unknown;
+    url: unknown;
+    location: string | null;
+    posted: unknown;
+    remote: boolean;
+    text?: () => string;
+  }[] = [];
   const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
   if (system === 'greenhouse') {
     for (const x of list((await load(`https://boards-api${eu(board)}.greenhouse.io/v1/boards/${id}/jobs`)).jobs))
-      rows.push({ title: x.title, url: x.absolute_url, location: text(x.location?.name), posted: x.first_published ?? x.updated_at, remote: false });
+      rows.push({
+        title: x.title,
+        url: x.absolute_url,
+        location: text(x.location?.name),
+        posted: x.first_published ?? x.updated_at,
+        remote: false,
+      });
   } else if (system === 'lever') {
     for (const x of list(await load(`https://api${eu(board)}.lever.co/v0/postings/${id}?mode=json`)))
-      rows.push({ title: x.text, url: x.hostedUrl, location: text(x.categories?.location), posted: x.createdAt ? new Date(x.createdAt).toISOString() : null, remote: x.workplaceType === 'remote', text: () => leverText(x) });
+      rows.push({
+        title: x.text,
+        url: x.hostedUrl,
+        location: text(x.categories?.location),
+        posted: x.createdAt ? new Date(x.createdAt).toISOString() : null,
+        remote: x.workplaceType === 'remote',
+        text: () => leverText(x),
+      });
   } else if (system === 'ashby') {
     // Unlisted Ashby jobs are meant to be reached by direct link only, so they are skipped.
-    for (const x of list((await load(`https://api.ashbyhq.com/posting-api/job-board/${id}`)).jobs).filter((x) => x.isListed !== false))
+    for (const x of list((await load(`https://api.ashbyhq.com/posting-api/job-board/${id}`)).jobs).filter(
+      (x) => x.isListed !== false,
+    ))
       // isRemote is also true for hybrid jobs, so the workplace type comes first.
-      rows.push({ title: x.title, url: x.jobUrl, location: text(x.location), posted: x.publishedAt, remote: x.workplaceType ? x.workplaceType === 'Remote' : Boolean(x.isRemote), text: () => String(x.descriptionPlain ?? '') });
+      rows.push({
+        title: x.title,
+        url: x.jobUrl,
+        location: text(x.location),
+        posted: x.publishedAt,
+        remote: x.workplaceType ? x.workplaceType === 'Remote' : Boolean(x.isRemote),
+        text: () => String(x.descriptionPlain ?? ''),
+      });
   } else {
     for (const x of list((await load(`https://apply.workable.com/api/v1/widget/accounts/${id}`)).jobs))
-      rows.push({ title: x.title, url: x.url, location: place(x.city, x.state, x.country), posted: x.published_on ?? x.created_at, remote: Boolean(x.telecommuting) });
+      rows.push({
+        title: x.title,
+        url: x.url,
+        location: place(x.city, x.state, x.country),
+        posted: x.published_on ?? x.created_at,
+        remote: Boolean(x.telecommuting),
+      });
   }
   return rows.flatMap((r) => {
     const title = text(r.title);
     const url = webUrl(r.url);
-    return title && url ? [{ title, url, location: r.location, posted_at: isoDate(r.posted), remote: r.remote, get text() { return r.text?.() || null; } }] : [];
+    return title && url
+      ? [
+          {
+            title,
+            url,
+            location: r.location,
+            posted_at: isoDate(r.posted),
+            remote: r.remote,
+            get text() {
+              return r.text?.() || null;
+            },
+          },
+        ]
+      : [];
   });
 }
 
@@ -111,11 +173,15 @@ export function postingApi(link: string): { system: System; api: string; id: str
   const board = encodeURIComponent(bare(b.board));
   if (b.system === 'greenhouse') {
     const id = seg.includes('jobs') ? seg[seg.indexOf('jobs') + 1] : u.searchParams.get('token');
-    return id && /^\d+$/.test(id) ? { system: b.system, api: `https://boards-api${eu(b.board)}.greenhouse.io/v1/boards/${board}/jobs/${id}`, id } : null;
+    return id && /^\d+$/.test(id)
+      ? { system: b.system, api: `https://boards-api${eu(b.board)}.greenhouse.io/v1/boards/${board}/jobs/${id}`, id }
+      : null;
   }
   const id = seg[1];
   if (!id || !/^[\w-]+$/.test(id)) return null;
-  if (b.system === 'lever') return { system: b.system, api: `https://api${eu(b.board)}.lever.co/v0/postings/${board}/${id}`, id };
-  if (b.system === 'ashby') return { system: b.system, api: `https://api.ashbyhq.com/posting-api/job-board/${board}`, id };
+  if (b.system === 'lever')
+    return { system: b.system, api: `https://api${eu(b.board)}.lever.co/v0/postings/${board}/${id}`, id };
+  if (b.system === 'ashby')
+    return { system: b.system, api: `https://api.ashbyhq.com/posting-api/job-board/${board}`, id };
   return null;
 }

@@ -25,8 +25,10 @@ test('the demo never uses the network', async () => {
 });
 
 test('every company, link and person in the demo is marked as made up', () => {
-  for (const j of all('SELECT company, url FROM jobs')) assert.ok(j.company.endsWith('(demo)') && j.url.startsWith('https://example.com/'), j.company);
-  for (const c of all('SELECT why, url FROM contacts')) assert.ok(c.why.includes('Made up') && c.url.startsWith('https://example.com/'));
+  for (const j of all('SELECT company, url FROM jobs'))
+    assert.ok(j.company.endsWith('(demo)') && j.url.startsWith('https://example.com/'), j.company);
+  for (const c of all('SELECT why, url FROM contacts'))
+    assert.ok(c.why.includes('Made up') && c.url.startsWith('https://example.com/'));
 });
 
 test('a search adds ranked roles, and running it again adds none', async () => {
@@ -44,7 +46,10 @@ test('the review sends an overstated line back, and the fixed one is used', asyn
   assert.equal(line, DEMO_REWRITES.good['experience.1.2']);
   assert.ok(!JSON.stringify(kit).includes('Led the team'));
   assert.ok(get(`SELECT 1 FROM events WHERE part = 'review' AND message LIKE 'Brightpath%sent back 1 line'`));
-  assert.ok(kit!.beforeYouApply.includes('The posting asks for two references'), 'what the review noticed is on the list');
+  assert.ok(
+    kit!.beforeYouApply.includes('The posting asks for two references'),
+    'what the review noticed is on the list',
+  );
 });
 
 test('a line that keeps failing goes back to your own words', async () => {
@@ -56,7 +61,10 @@ test('a line that keeps failing goes back to your own words', async () => {
     DEMO_REWRITES.good['experience.1.2'] = kept;
   }
   const kit = kitFor(3)!.kit!;
-  assert.deepEqual(kit.putBack.map((p) => p.id), ['experience.1.2']);
+  assert.deepEqual(
+    kit.putBack.map((p) => p.id),
+    ['experience.1.2'],
+  );
   assert.match(resumeLines(kit.resume).find((l) => l.id === 'experience.1.2')!.text, /^Helped the team move/);
 });
 
@@ -64,7 +72,9 @@ test('a new résumé moves only a new job, and a failed one moves nothing', asyn
   run(`UPDATE jobs SET stage = 'interviewing' WHERE id = 3`);
   await buildKit(3);
   assert.equal(get('SELECT stage FROM jobs WHERE id = 3').stage, 'interviewing');
-  const { lastInsertRowid } = run(`INSERT INTO jobs(company, title, posting_text) VALUES('Short (demo)', 'Coordinator', 'Too short')`);
+  const { lastInsertRowid } = run(
+    `INSERT INTO jobs(company, title, posting_text) VALUES('Short (demo)', 'Coordinator', 'Too short')`,
+  );
   await assert.rejects(buildKit(Number(lastInsertRowid)), /couldn't read/);
   assert.equal(get('SELECT stage FROM jobs WHERE id = ?', lastInsertRowid).stage, 'new');
   run('DELETE FROM jobs WHERE id = ?', lastInsertRowid);
@@ -85,12 +95,27 @@ test('left alone, Rolebook prepares the best roles with a résumé and messages,
   const made = all('SELECT jobs.* FROM jobs JOIN kits ON kits.job_id = jobs.id').filter((j) => !before.includes(j.id));
   assert.equal(made.length, 3);
   assert.equal(new Set(made.map((j) => j.company)).size, 3, 'one role for each company');
-  assert.ok(made.every((j) => j.score >= GOOD_FIT && j.stage === 'to_apply' && !j.applied_on), 'ready ones move to the board, and no further');
-  for (const j of made) assert.ok(get('SELECT 1 FROM contacts WHERE job_id = ? AND note IS NOT NULL AND email_subject IS NOT NULL AND email_draft IS NOT NULL', j.id), j.company);
+  assert.ok(
+    made.every((j) => j.score >= GOOD_FIT && j.stage === 'to_apply' && !j.applied_on),
+    'ready ones move to the board, and no further',
+  );
+  for (const j of made)
+    assert.ok(
+      get(
+        'SELECT 1 FROM contacts WHERE job_id = ? AND note IS NOT NULL AND email_subject IS NOT NULL AND email_draft IS NOT NULL',
+        j.id,
+      ),
+      j.company,
+    );
 });
 
 test('it gives up after a few failures and leaves the other roles for next time', async () => {
-  for (let i = 0; i < 8; i++) run(`INSERT INTO jobs(company, title, url, score, source, posting_text) VALUES(?, 'Coordinator', ?, 99, 'search', 'Too short to use')`, `Broken ${i} (demo)`, `https://example.com/broken-${i}`);
+  for (let i = 0; i < 8; i++)
+    run(
+      `INSERT INTO jobs(company, title, url, score, source, posting_text) VALUES(?, 'Coordinator', ?, 99, 'search', 'Too short to use')`,
+      `Broken ${i} (demo)`,
+      `https://example.com/broken-${i}`,
+    );
   assert.equal((await runAutopilot()).ready, 0);
   const tried = get(`SELECT COUNT(*) AS n FROM kits JOIN jobs ON jobs.id = job_id WHERE company LIKE 'Broken%'`).n;
   assert.ok(tried >= 4 && tried <= 5, `${tried} tried`);
@@ -100,11 +125,23 @@ test('it gives up after a few failures and leaves the other roles for next time'
 test('a role that failed gets another try on a later day, but not forever', async () => {
   run(`UPDATE jobs SET score = NULL WHERE stage = 'new'`);
   const add = (company: string, foundDaysAgo: number, triedHoursAgo: number) => {
-    const { lastInsertRowid } = run(`INSERT INTO jobs(company, title, url, score, source, posting_text, created_at) VALUES(?, 'Coordinator', 'https://example.com/x', 99, 'search', 'Too short to use', datetime('now', ?))`, company, `-${foundDaysAgo} days`);
-    run(`INSERT INTO kits(job_id, status, error, updated_at) VALUES(?, 'failed', 'first try', datetime('now', ?))`, lastInsertRowid, `-${triedHoursAgo} hours`);
+    const { lastInsertRowid } = run(
+      `INSERT INTO jobs(company, title, url, score, source, posting_text, created_at) VALUES(?, 'Coordinator', 'https://example.com/x', 99, 'search', 'Too short to use', datetime('now', ?))`,
+      company,
+      `-${foundDaysAgo} days`,
+    );
+    run(
+      `INSERT INTO kits(job_id, status, error, updated_at) VALUES(?, 'failed', 'first try', datetime('now', ?))`,
+      lastInsertRowid,
+      `-${triedHoursAgo} hours`,
+    );
     return () => get('SELECT error FROM kits WHERE job_id = ?', lastInsertRowid).error !== 'first try';
   };
-  const [yesterday, today, old] = [add('Retry A (demo)', 1, 24), add('Retry B (demo)', 1, 1), add('Retry C (demo)', 9, 24)];
+  const [yesterday, today, old] = [
+    add('Retry A (demo)', 1, 24),
+    add('Retry B (demo)', 1, 1),
+    add('Retry C (demo)', 9, 24),
+  ];
   await runAutopilot();
   assert.deepEqual([yesterday(), today(), old()], [true, false, false]);
   run(`DELETE FROM jobs WHERE company LIKE 'Retry%'`);
@@ -114,7 +151,10 @@ test('what Claude cost is added up by purpose and by day', () => {
   const { purposes, days } = usage();
   assert.equal(days.length, 7);
   assert.equal(days[6].date, new Date().toLocaleDateString('en-CA'));
-  assert.ok(purposes.every((p, i) => i === 0 || purposes[i - 1].cost >= p.cost), 'most expensive first');
+  assert.ok(
+    purposes.every((p, i) => i === 0 || purposes[i - 1].cost >= p.cost),
+    'most expensive first',
+  );
   assert.equal(purposes.filter((p) => p.label === 'Tailored résumés').length, 1, 'writing and reviewing are one line');
   const total = (list: { cost: number }[]) => list.reduce((sum, x) => sum + x.cost, 0);
   assert.ok(total(purposes) > 1 && Math.abs(total(purposes) - total(days)) < 1e-9);
@@ -128,8 +168,15 @@ test('it stops at the daily spending limit', async () => {
 
 test('setup can be tried in the demo, and no file changes', async () => {
   const before = fs.readFileSync(path.join(config.exampleDir, 'resume.md'), 'utf8');
-  const draft = checkedDraft(toMarkdown(await layOutWithClaude(DEMO_RESUME_TEXT, loadProfile().settings)), DEMO_RESUME_TEXT);
-  assert.deepEqual([draft.problem, draft.changed, draft.leftOut], [null, [], ['References available on request']], 'one line is left out on purpose, for the check to find');
+  const draft = checkedDraft(
+    toMarkdown(await layOutWithClaude(DEMO_RESUME_TEXT, loadProfile().settings)),
+    DEMO_RESUME_TEXT,
+  );
+  assert.deepEqual(
+    [draft.problem, draft.changed, draft.leftOut],
+    [null, [], ['References available on request']],
+    'one line is left out on purpose, for the check to find',
+  );
   writeProfileFile('resume', draft.markdown);
   assert.equal(loadProfile().resume!.sections[0].title, 'SUMMARY');
   await buildKit(5);

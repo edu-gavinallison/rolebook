@@ -17,9 +17,20 @@ test('an AI call gets no tools, or web search alone, and loads none of your setu
   const args = claudeArgs(call);
   assert.ok(args.includes('--tools='), 'the tool list is empty');
   assert.ok(!args.includes('--allowedTools'));
-  for (const flag of ['--strict-mcp-config', '--setting-sources=', '--disable-slash-commands', '--no-session-persistence', '--max-budget-usd', '--max-turns']) assert.ok(args.includes(flag), flag);
+  for (const flag of [
+    '--strict-mcp-config',
+    '--setting-sources=',
+    '--disable-slash-commands',
+    '--no-session-persistence',
+    '--max-budget-usd',
+    '--max-turns',
+  ])
+    assert.ok(args.includes(flag), flag);
   assert.equal(args[args.indexOf('--permission-mode') + 1], 'dontAsk');
-  assert.ok(!args.join(' ').includes('secret prompt'), 'the prompt goes in through a pipe, where other programs on the computer cannot list it');
+  assert.ok(
+    !args.join(' ').includes('secret prompt'),
+    'the prompt goes in through a pipe, where other programs on the computer cannot list it',
+  );
   const search = claudeArgs({ ...call, webSearch: true });
   assert.ok(search.includes('--tools=WebSearch'));
   assert.equal(search[search.indexOf('--allowedTools') + 1], 'WebSearch');
@@ -62,8 +73,16 @@ test('search helpers are told what you want, not who you are', async () => {
   const { settings } = loadProfile();
   assert.ok(targetsText(settings).includes('Baker'));
   assert.ok(!targetsText(settings).includes('Sam'));
-  assert.doesNotMatch(fs.readFileSync(path.join(config.promptsDir, 'search-helper.md'), 'utf8') + fs.readFileSync(path.join(config.promptsDir, 'search-plan.md'), 'utf8'), /\{\{(about|name|lines|resume)\}\}/);
-  assert.doesNotMatch(fs.readFileSync(path.join(config.promptsDir, 'outreach.md'), 'utf8'), /\{\{posting\}\}/, 'outreach can search the web, so it gets no text written by strangers');
+  assert.doesNotMatch(
+    fs.readFileSync(path.join(config.promptsDir, 'search-helper.md'), 'utf8') +
+      fs.readFileSync(path.join(config.promptsDir, 'search-plan.md'), 'utf8'),
+    /\{\{(about|name|lines|resume)\}\}/,
+  );
+  assert.doesNotMatch(
+    fs.readFileSync(path.join(config.promptsDir, 'outreach.md'), 'utf8'),
+    /\{\{posting\}\}/,
+    'outreach can search the web, so it gets no text written by strangers',
+  );
 });
 
 test('schedules follow the chosen time zone, and run once', () => {
@@ -78,7 +97,9 @@ test('schedules follow the chosen time zone, and run once', () => {
 
 test('nothing in Rolebook can send a message or an application', () => {
   // Outgoing web requests are made in net.ts alone, and it only knows how to GET.
-  const files = (fs.readdirSync(path.join(ROOT, 'server'), { recursive: true }) as string[]).filter((f) => f.endsWith('.ts'));
+  const files = (fs.readdirSync(path.join(ROOT, 'server'), { recursive: true }) as string[]).filter((f) =>
+    f.endsWith('.ts'),
+  );
   assert.ok(files.length > 15);
   for (const f of files) {
     const code = fs.readFileSync(path.join(ROOT, 'server', f), 'utf8');

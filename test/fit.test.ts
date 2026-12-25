@@ -6,13 +6,59 @@ import { gist } from '../server/jobs/rank.ts';
 import { DEFAULTS } from '../server/settings.ts';
 
 test('senior titles are told apart from starting ones', () => {
-  for (const t of ['Senior Analyst', 'Sr. Accountant', 'Engineering Manager', 'Director, Sales', 'Staff Software Engineer', 'Head of People', 'VP Finance', 'Analyst III', 'Team Lead', 'Software Engineer, L5', 'Principal Designer', 'Senior Associate Product Manager']) assert.ok(seniorTitle(t), t);
-  for (const t of ['Business Analyst', 'Marketing Coordinator', 'Associate Product Manager', 'Staff Accountant', 'Assistant Store Manager', 'Executive Assistant', 'Assistant to the Director', 'Lead Generation Associate', 'Social Media Manager', 'Software Engineer I', 'Analyst, New Grad Leadership Program', 'Management Trainee']) assert.ok(!seniorTitle(t), t);
+  for (const t of [
+    'Senior Analyst',
+    'Sr. Accountant',
+    'Engineering Manager',
+    'Director, Sales',
+    'Staff Software Engineer',
+    'Head of People',
+    'VP Finance',
+    'Analyst III',
+    'Team Lead',
+    'Software Engineer, L5',
+    'Principal Designer',
+    'Senior Associate Product Manager',
+  ])
+    assert.ok(seniorTitle(t), t);
+  for (const t of [
+    'Business Analyst',
+    'Marketing Coordinator',
+    'Associate Product Manager',
+    'Staff Accountant',
+    'Assistant Store Manager',
+    'Executive Assistant',
+    'Assistant to the Director',
+    'Lead Generation Associate',
+    'Social Media Manager',
+    'Software Engineer I',
+    'Analyst, New Grad Leadership Program',
+    'Management Trainee',
+  ])
+    assert.ok(!seniorTitle(t), t);
 });
 
 test('a number or a word like partner only counts when it names a level', () => {
-  for (const t of ['24/7 Support Specialist', 'Partner Success Associate', 'Product Support Specialist (3 openings)', 'Product Manager, Early Career', 'Early Career Product Manager', 'Partner Operations Coordinator']) assert.ok(!seniorTitle(t), t);
-  for (const t of ['Business Analyst 3', 'Analyst 4 - Remote', 'Support Specialist, Tier 3', 'Partner', 'Partner, Tax', 'HR Business Partner', 'Senior Analyst, Early Career', 'Early Career Recruiting Manager']) assert.ok(seniorTitle(t), t);
+  for (const t of [
+    '24/7 Support Specialist',
+    'Partner Success Associate',
+    'Product Support Specialist (3 openings)',
+    'Product Manager, Early Career',
+    'Early Career Product Manager',
+    'Partner Operations Coordinator',
+  ])
+    assert.ok(!seniorTitle(t), t);
+  for (const t of [
+    'Business Analyst 3',
+    'Analyst 4 - Remote',
+    'Support Specialist, Tier 3',
+    'Partner',
+    'Partner, Tax',
+    'HR Business Partner',
+    'Senior Analyst, Early Career',
+    'Early Career Recruiting Manager',
+  ])
+    assert.ok(seniorTitle(t), t);
 });
 
 test('the years a posting insists on are found', () => {
@@ -88,13 +134,17 @@ test('places match the way people write them', () => {
     ['Washington, DC', false, ['Washington, DC'], true],
     ['Anywhere', false, [], true],
   ];
-  const wrong = cases.filter(([place, remote, wanted, yes]) => wantedPlace(place, remote, wanted) !== yes).map(([place, , wanted]) => `${place} for ${wanted}`);
+  const wrong = cases
+    .filter(([place, remote, wanted, yes]) => wantedPlace(place, remote, wanted) !== yes)
+    .map(([place, , wanted]) => `${place} for ${wanted}`);
   assert.deepEqual(wrong, []);
 });
 
 test('the ranking step sees what a long posting asks for, wherever it is', () => {
   const filler = 'We are a friendly team that makes useful things. '.repeat(60);
-  const short = gist(`${filler} Requirements: a degree in any subject. ${filler} You need 4 years of experience. ${filler}`);
+  const short = gist(
+    `${filler} Requirements: a degree in any subject. ${filler} You need 4 years of experience. ${filler}`,
+  );
   assert.ok(short.length < 1700);
   assert.match(short, /a degree in any subject/);
   assert.match(short, /4 years of experience/);

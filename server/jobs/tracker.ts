@@ -4,7 +4,16 @@ import { plainUrl, sameJob, webUrl, type JobRow } from './format.ts';
 
 export const STAGES = ['new', 'to_apply', 'applied', 'interviewing', 'offer', 'rejected', 'passed', 'closed'] as const;
 export type Stage = (typeof STAGES)[number];
-const STAGE_NAMES: Record<Stage, string> = { new: 'New', to_apply: 'To apply', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer', rejected: 'Not selected', passed: 'Passed on', closed: 'Closed' };
+const STAGE_NAMES: Record<Stage, string> = {
+  new: 'New',
+  to_apply: 'To apply',
+  applied: 'Applied',
+  interviewing: 'Interviewing',
+  offer: 'Offer',
+  rejected: 'Not selected',
+  passed: 'Passed on',
+  closed: 'Closed',
+};
 export const CONTACT_STATUSES = ['to_contact', 'contacted', 'replied', 'not_now'] as const;
 
 export interface Job extends Omit<JobRow, 'url'> {
@@ -34,7 +43,12 @@ export const listJobs = () =>
          (SELECT status FROM kits WHERE job_id = jobs.id) AS kit_status
        FROM jobs ORDER BY score IS NULL, score DESC, created_at DESC, id DESC`);
 
-export type NewJob = Omit<JobRow, 'url'> & { url: string | null; posting_text?: string | null; live_status?: string | null; live_note?: string | null };
+export type NewJob = Omit<JobRow, 'url'> & {
+  url: string | null;
+  posting_text?: string | null;
+  live_status?: string | null;
+  live_note?: string | null;
+};
 
 /** Add postings the board doesn't have yet. One that had closed and is open again comes back as new. */
 export function addJobs(rows: NewJob[], source: string): { ids: number[]; known: number } {
@@ -48,7 +62,12 @@ export function addJobs(rows: NewJob[], source: string): { ids: number[]; known:
       continue;
     }
     if (twin) {
-      run(`UPDATE jobs SET stage = 'new', url = ?, live_status = ?, live_note = 'Open again', live_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`, r.url, r.live_status ?? null, twin.id);
+      run(
+        `UPDATE jobs SET stage = 'new', url = ?, live_status = ?, live_note = 'Open again', live_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`,
+        r.url,
+        r.live_status ?? null,
+        twin.id,
+      );
       twin.stage = 'new';
       ids.push(twin.id);
       continue;
@@ -56,7 +75,18 @@ export function addJobs(rows: NewJob[], source: string): { ids: number[]; known:
     const res = run(
       `INSERT INTO jobs(company, title, url, location, work_mode, salary, posted_at, source, posting_text, live_status, live_note, live_checked_at)
        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END)`,
-      r.company, r.title, r.url, r.location, r.work_mode, r.salary, r.posted_at, source, r.posting_text ?? null, r.live_status ?? null, r.live_note ?? null, r.live_status ?? null,
+      r.company,
+      r.title,
+      r.url,
+      r.location,
+      r.work_mode,
+      r.salary,
+      r.posted_at,
+      source,
+      r.posting_text ?? null,
+      r.live_status ?? null,
+      r.live_note ?? null,
+      r.live_status ?? null,
     );
     const id = Number(res.lastInsertRowid);
     existing.push({ ...r, id, stage: 'new' } as unknown as Job);
@@ -65,7 +95,19 @@ export function addJobs(rows: NewJob[], source: string): { ids: number[]; known:
   return { ids, known };
 }
 
-const EDITABLE = ['company', 'title', 'url', 'location', 'salary', 'stage', 'applied_on', 'next_step', 'next_date', 'notes', 'posting_text'] as const;
+const EDITABLE = [
+  'company',
+  'title',
+  'url',
+  'location',
+  'salary',
+  'stage',
+  'applied_on',
+  'next_step',
+  'next_date',
+  'notes',
+  'posting_text',
+] as const;
 
 /** Save the fields a person changed on a role. */
 export function updateJob(id: number, body: Record<string, unknown>) {
@@ -74,24 +116,44 @@ export function updateJob(id: number, body: Record<string, unknown>) {
   const set: [string, string | null][] = [];
   for (const key of EDITABLE) {
     if (!(key in body)) continue;
-    const value = String(body[key] ?? '').trim().slice(0, key === 'posting_text' ? 60_000 : 4000) || null;
+    const value =
+      String(body[key] ?? '')
+        .trim()
+        .slice(0, key === 'posting_text' ? 60_000 : 4000) || null;
     if (key === 'stage' && !STAGES.includes(value as Stage)) throw new Error("That isn't a stage on the board.");
     if ((key === 'company' || key === 'title') && !value) throw new Error('A role needs a company and a title.');
     if (key === 'url' && value && !webUrl(value)) throw new Error('The link must start with http:// or https://.');
-    if ((key === 'next_date' || key === 'applied_on') && value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error('Dates look like 2027-01-31.');
+    if ((key === 'next_date' || key === 'applied_on') && value && !/^\d{4}-\d{2}-\d{2}$/.test(value))
+      throw new Error('Dates look like 2027-01-31.');
     set.push([key, value]);
   }
   // Only you can mark a role as applied; Rolebook has no way to apply for you.
-  if (body.stage === 'applied' && !job.applied_on && !('applied_on' in body)) set.push(['applied_on', new Date().toLocaleDateString('en-CA')]);
+  if (body.stage === 'applied' && !job.applied_on && !('applied_on' in body))
+    set.push(['applied_on', new Date().toLocaleDateString('en-CA')]);
   if (!set.length) return;
-  run(`UPDATE jobs SET ${set.map(([k]) => `${k} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`, ...set.map(([, v]) => v), id);
-  if (body.stage && body.stage !== job.stage) log('app', `${job.company}: moved to ${STAGE_NAMES[body.stage as Stage]}`);
+  run(
+    `UPDATE jobs SET ${set.map(([k]) => `${k} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`,
+    ...set.map(([, v]) => v),
+    id,
+  );
+  if (body.stage && body.stage !== job.stage)
+    log('app', `${job.company}: moved to ${STAGE_NAMES[body.stage as Stage]}`);
 }
 
 /** Remember an opening that was left out, so it isn't read, paid for or offered again. */
 export const skip = (job: { company: string; title: string; url: string | null }, reason: string) =>
-  void (job.url && run('INSERT INTO skipped(url, company, title, reason) VALUES(?, ?, ?, ?) ON CONFLICT(url) DO UPDATE SET reason = excluded.reason', plainUrl(job.url), job.company, job.title, reason.slice(0, 500)));
-export const wasSkipped = (url: string | null) => Boolean(url && get('SELECT 1 FROM skipped WHERE url = ?', plainUrl(url)));
+  void (
+    job.url &&
+    run(
+      'INSERT INTO skipped(url, company, title, reason) VALUES(?, ?, ?, ?) ON CONFLICT(url) DO UPDATE SET reason = excluded.reason',
+      plainUrl(job.url),
+      job.company,
+      job.title,
+      reason.slice(0, 500),
+    )
+  );
+export const wasSkipped = (url: string | null) =>
+  Boolean(url && get('SELECT 1 FROM skipped WHERE url = ?', plainUrl(url)));
 
 export function deleteJob(id: number) {
   const job = jobById(id);

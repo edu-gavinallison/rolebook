@@ -23,7 +23,10 @@ export const config = {
   host: env('HOST', '127.0.0.1'),
   token: env('ROLEBOOK_TOKEN'),
   /** Extra host names the app may be opened under, for people who put it behind a proxy. */
-  allowedHosts: env('ROLEBOOK_ALLOWED_HOSTS').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
+  allowedHosts: env('ROLEBOOK_ALLOWED_HOSTS')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean),
   claudeBin: env('CLAUDE_BIN', 'claude'),
   /** "api-key" (default) or "claude-code". See docs/claude-access.md. */
   claudeAuth: env('CLAUDE_AUTH', 'api-key'),
@@ -39,10 +42,14 @@ export const isLoopback = (host: string) => ['127.0.0.1', 'localhost', '::1', '[
 /** Problems that must stop the server from starting, in words that say what to do. */
 export function startupProblems(c: Pick<typeof config, 'host' | 'token' | 'port' | 'claudeAuth'> = config): string[] {
   const out: string[] = [];
-  if (!Number.isInteger(c.port) || c.port < 1 || c.port > 65535) out.push('PORT in .env must be a number from 1 to 65535.');
+  if (!Number.isInteger(c.port) || c.port < 1 || c.port > 65535)
+    out.push('PORT in .env must be a number from 1 to 65535.');
   if (!isLoopback(c.host) && c.token.length < 16)
-    out.push(`HOST is ${c.host}, which lets other devices reach Rolebook. Set ROLEBOOK_TOKEN in .env to a secret of at least 16 characters first, or remove HOST to keep it on this computer.`);
-  if (!['api-key', 'claude-code'].includes(c.claudeAuth)) out.push('CLAUDE_AUTH in .env must be "api-key" or "claude-code".');
+    out.push(
+      `HOST is ${c.host}, which lets other devices reach Rolebook. Set ROLEBOOK_TOKEN in .env to a secret of at least 16 characters first, or remove HOST to keep it on this computer.`,
+    );
+  if (!['api-key', 'claude-code'].includes(c.claudeAuth))
+    out.push('CLAUDE_AUTH in .env must be "api-key" or "claude-code".');
   return out;
 }
 

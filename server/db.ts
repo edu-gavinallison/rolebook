@@ -10,7 +10,8 @@ if (config.demo) for (const f of [file, `${file}-wal`, `${file}-shm`]) fs.rmSync
 
 // Private from the start: SQLite gives its two side files (-wal and -shm) the same permissions as the main one.
 fs.closeSync(fs.openSync(file, 'a', 0o600));
-if (process.platform !== 'win32') for (const f of [file, `${file}-wal`, `${file}-shm`]) if (fs.existsSync(f)) fs.chmodSync(f, 0o600);
+if (process.platform !== 'win32')
+  for (const f of [file, `${file}-wal`, `${file}-shm`]) if (fs.existsSync(f)) fs.chmodSync(f, 0o600);
 
 export const db = new DatabaseSync(file);
 db.exec(`
@@ -83,9 +84,13 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
 // A résumé that was being written when the app closed won't finish on its own.
-db.exec(`UPDATE kits SET status = 'failed', error = 'Rolebook closed before this finished. Try again.' WHERE status = 'building'`);
+db.exec(
+  `UPDATE kits SET status = 'failed', error = 'Rolebook closed before this finished. Try again.' WHERE status = 'building'`,
+);
 // A new job whose résumé is ready belongs on the board.
-db.exec(`UPDATE jobs SET stage = 'to_apply' WHERE stage = 'new' AND id IN (SELECT job_id FROM kits WHERE status = 'ready')`);
+db.exec(
+  `UPDATE jobs SET stage = 'to_apply' WHERE stage = 'new' AND id IN (SELECT job_id FROM kits WHERE status = 'ready')`,
+);
 
 export const all = <T = any>(sql: string, ...args: SQLInputValue[]) => db.prepare(sql).all(...args) as T[];
 export const get = <T = any>(sql: string, ...args: SQLInputValue[]) => db.prepare(sql).get(...args) as T | undefined;
@@ -96,7 +101,12 @@ export const kv = {
     const row = get<{ value: string }>('SELECT value FROM kv WHERE key = ?', key);
     return row ? JSON.parse(row.value) : fallback;
   },
-  set: (key: string, value: unknown) => void run('INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, JSON.stringify(value)),
+  set: (key: string, value: unknown) =>
+    void run(
+      'INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      key,
+      JSON.stringify(value),
+    ),
 };
 
 export type Part = 'search' | 'resume' | 'review' | 'outreach' | 'app';

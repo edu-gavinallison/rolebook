@@ -16,9 +16,14 @@ export const GOOD_FIT = 65;
 /** Several failures in a row mean something is wrong, such as no connection or no credit. The other roles are left for next time. */
 const MOST_FAILURES = 4;
 
-export const spentToday = () => get<{ cost: number }>(`SELECT COALESCE(SUM(cost_usd), 0) AS cost FROM runs WHERE date(created_at, 'localtime') = date('now', 'localtime')`)!.cost;
+export const spentToday = () =>
+  get<{ cost: number }>(
+    `SELECT COALESCE(SUM(cost_usd), 0) AS cost FROM runs WHERE date(created_at, 'localtime') = date('now', 'localtime')`,
+  )!.cost;
 
-export async function runAutopilot(progress: (step: string) => void = () => {}): Promise<{ ready: number; people: number }> {
+export async function runAutopilot(
+  progress: (step: string) => void = () => {},
+): Promise<{ ready: number; people: number }> {
   const { settings, about } = requireProfile();
   const { rolesPerDay, findPeople: wantsPeople, maxCostPerDayUsd } = settings.autopilot;
   const problem = aiProblem();
@@ -30,14 +35,21 @@ export async function runAutopilot(progress: (step: string) => void = () => {}):
   }
 
   const { kept, dropped } = await rankNew(settings, about, progress);
-  if (kept + dropped) log('search', `Ranked ${kept + dropped} new role${kept + dropped === 1 ? '' : 's'}: kept ${kept}, dropped ${dropped} that didn't fit`);
+  if (kept + dropped)
+    log(
+      'search',
+      `Ranked ${kept + dropped} new role${kept + dropped === 1 ? '' : 's'}: kept ${kept}, dropped ${dropped} that didn't fit`,
+    );
 
   // The best roles nobody has prepared yet, one per company so a day's work isn't five versions of one application.
   // One that failed, say because the connection dropped, gets another try on the next days while it's still a recent find.
-  const best = all<Job>(`SELECT j.* FROM jobs j LEFT JOIN kits k ON k.job_id = j.id
+  const best = all<Job>(
+    `SELECT j.* FROM jobs j LEFT JOIN kits k ON k.job_id = j.id
     WHERE j.stage = 'new' AND j.score >= ? AND j.url IS NOT NULL AND COALESCE(j.live_status, '') != 'closed'
       AND (k.job_id IS NULL OR (k.status = 'failed' AND k.updated_at < datetime('now', '-12 hours') AND j.created_at > datetime('now', '-4 days')))
-    ORDER BY j.score DESC, j.posted_at DESC, j.id`, GOOD_FIT);
+    ORDER BY j.score DESC, j.posted_at DESC, j.id`,
+    GOOD_FIT,
+  );
   const queue = best.filter((j, i) => best.findIndex((b) => b.company === j.company) === i);
   let ready = 0;
   let people = 0;
@@ -62,6 +74,16 @@ export async function runAutopilot(progress: (step: string) => void = () => {}):
       return;
     }
   });
-  log('app', ready ? `Ready for you: ${ready} application${ready === 1 ? '' : 's'}${people ? `, with messages drafted to ${people} ${people === 1 ? 'person' : 'people'}` : ''}` : failures ? `None of the ${failures} role${failures === 1 ? '' : 's'} tried could be prepared. Open one to see why` : canSpend() ? 'Nothing new was a strong enough fit to prepare today' : `Stopped at your $${maxCostPerDayUsd} daily limit for AI use`, ready ? 'info' : 'warn');
+  log(
+    'app',
+    ready
+      ? `Ready for you: ${ready} application${ready === 1 ? '' : 's'}${people ? `, with messages drafted to ${people} ${people === 1 ? 'person' : 'people'}` : ''}`
+      : failures
+        ? `None of the ${failures} role${failures === 1 ? '' : 's'} tried could be prepared. Open one to see why`
+        : canSpend()
+          ? 'Nothing new was a strong enough fit to prepare today'
+          : `Stopped at your $${maxCostPerDayUsd} daily limit for AI use`,
+    ready ? 'info' : 'warn',
+  );
   return { ready, people };
 }

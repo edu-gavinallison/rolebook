@@ -24,8 +24,18 @@ export interface Resume {
 
 /** Markdown marks for bold, italics, code and links, reduced to their text. */
 const plain = (s: string) =>
-  s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1').replace(/(\*\*|__|`)(.+?)\1/g, '$2').replace(/(^|\W)[*_](\S(?:.*?\S)?)[*_](?=\W|$)/g, '$1$2').replace(/\s+/g, ' ').trim();
-export const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 24) || 'section';
+  s
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+    .replace(/(\*\*|__|`)(.+?)\1/g, '$2')
+    .replace(/(^|\W)[*_](\S(?:.*?\S)?)[*_](?=\W|$)/g, '$1$2')
+    .replace(/\s+/g, ' ')
+    .trim();
+export const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 24) || 'section';
 
 export function parseResume(md: string): Resume {
   const out: Resume = { name: '', contact: '', sections: [] };
@@ -50,15 +60,27 @@ export function parseResume(md: string): Resume {
       if (!text) continue;
       const id = `${slug(section.title)}.${section.entries.length}.${entry.lines.length + 1}`;
       const skills = /skill/i.test(section.title) ? text.match(/^([^:]{1,40}):\s*(.+)$/) : null;
-      if (skills) entry.lines.push({ id, kind: 'skills', text, label: skills[1], items: skills[2].split(',').map((x) => x.trim()).filter(Boolean) });
+      if (skills)
+        entry.lines.push({
+          id,
+          kind: 'skills',
+          text,
+          label: skills[1],
+          items: skills[2]
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean),
+        });
       else entry.lines.push({ id, kind: /^[-*•]\s/.test(line) ? 'bullet' : 'text', text });
     }
   }
   if (!out.name) throw new Error('resume.md needs your name on a line that starts with "# ".');
-  if (!out.sections.some((s) => s.entries.some((e) => e.lines.length))) throw new Error('resume.md has no lines to work with. Add sections ("## Experience") with bullets ("- …").');
+  if (!out.sections.some((s) => s.entries.some((e) => e.lines.length)))
+    throw new Error('resume.md has no lines to work with. Add sections ("## Experience") with bullets ("- …").');
   // Two sections with the same name would share IDs, and a rewrite could land on the wrong line.
   const ids = resumeLines(out).map((l) => l.id);
-  if (new Set(ids).size !== ids.length) throw new Error('resume.md has two sections with the same name. Give each one its own title.');
+  if (new Set(ids).size !== ids.length)
+    throw new Error('resume.md has two sections with the same name. Give each one its own title.');
   return out;
 }
 

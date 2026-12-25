@@ -12,12 +12,16 @@ const COOKIE = 'rolebook_session';
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest();
 /** Compare without revealing, through timing, how much of the value was right. */
 const same = (a: string, b: string) => crypto.timingSafeEqual(sha(a), sha(b));
-export const sessionValue = (token: string) => crypto.createHmac('sha256', token).update('rolebook session v1').digest('base64url');
+export const sessionValue = (token: string) =>
+  crypto.createHmac('sha256', token).update('rolebook session v1').digest('base64url');
 
 /** Host header without its port, e.g. "localhost:4321" → "localhost". */
 const hostName = (host: string) => host.toLowerCase().replace(/:\d+$/, '');
 
-export function hostAllowed(req: IncomingMessage, c: Pick<typeof config, 'token' | 'host' | 'allowedHosts'> = config): boolean {
+export function hostAllowed(
+  req: IncomingMessage,
+  c: Pick<typeof config, 'token' | 'host' | 'allowedHosts'> = config,
+): boolean {
   const name = hostName(req.headers.host ?? '');
   if (!name) return false;
   // With a token, a page that tricks its way to this address still has no cookie, so other names are fine.
@@ -37,7 +41,10 @@ export function originAllowed(req: IncomingMessage): boolean {
 
 export function signedIn(req: IncomingMessage, token = config.token): boolean {
   if (!token) return true;
-  const cookie = (req.headers.cookie ?? '').split(';').map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`));
+  const cookie = (req.headers.cookie ?? '')
+    .split(';')
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(`${COOKIE}=`));
   return Boolean(cookie) && same(cookie!.slice(COOKIE.length + 1), sessionValue(token));
 }
 
@@ -53,11 +60,17 @@ function sourceOf(req: IncomingMessage): string {
 }
 
 /** Check a typed token. After five wrong tries, that address waits a minute. This is the only place a token is accepted. */
-export function signIn(req: IncomingMessage, typed: string, token = config.token, now = Date.now()): { status: number; error?: string; cookie?: string } {
+export function signIn(
+  req: IncomingMessage,
+  typed: string,
+  token = config.token,
+  now = Date.now(),
+): { status: number; error?: string; cookie?: string } {
   const source = sourceOf(req);
   for (const [key, g] of guesses) if (g.until && g.until <= now) guesses.delete(key);
   const mine = guesses.get(source) ?? { tries: 0, until: 0 };
-  if (now < mine.until) return { status: 429, error: `Too many tries. Wait ${Math.ceil((mine.until - now) / 1000)} seconds.` };
+  if (now < mine.until)
+    return { status: 429, error: `Too many tries. Wait ${Math.ceil((mine.until - now) / 1000)} seconds.` };
   if (!same(typed.trim(), token)) {
     mine.tries++;
     if (mine.tries >= MAX_TRIES) mine.until = now + WAIT_MS;
@@ -67,5 +80,8 @@ export function signIn(req: IncomingMessage, typed: string, token = config.token
   }
   guesses.delete(source);
   const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-  return { status: 200, cookie: `${COOKIE}=${sessionValue(token)}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict${secure}` };
+  return {
+    status: 200,
+    cookie: `${COOKIE}=${sessionValue(token)}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict${secure}`,
+  };
 }

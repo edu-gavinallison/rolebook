@@ -38,28 +38,53 @@ interface Review {
 }
 
 const WORDS = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ');
-const AMOUNTS = /\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|dozen|hundred|thousand|million|half|halved|doubled?|tripled?|twice)s?\b/gi;
+const AMOUNTS =
+  /\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|dozen|hundred|thousand|million|half|halved|doubled?|tripled?|twice)s?\b/gi;
 /** Every amount in a line with what it counts in, so 40, 40%, $40 and 40+ are four different claims. */
 function numbers(s: string): Set<string> {
-  const digits = [...s.matchAll(/(\$\s?)?(\d+(?:[.,]\d+)*)(\s?%|\s?percent\b|\+|[km]\b)?/gi)].map(([, money, n, unit = '']) => `${money ? '$' : ''}${n.replace(/,/g, '')}${/%|percent/i.test(unit) ? '%' : unit.trim().toLowerCase()}`);
-  const words = [...s.matchAll(AMOUNTS)].map(([, w]) => (WORDS.includes(w.toLowerCase()) ? String(WORDS.indexOf(w.toLowerCase())) : w.toLowerCase()));
+  const digits = [...s.matchAll(/(\$\s?)?(\d+(?:[.,]\d+)*)(\s?%|\s?percent\b|\+|[km]\b)?/gi)].map(
+    ([, money, n, unit = '']) =>
+      `${money ? '$' : ''}${n.replace(/,/g, '')}${/%|percent/i.test(unit) ? '%' : unit.trim().toLowerCase()}`,
+  );
+  const words = [...s.matchAll(AMOUNTS)].map(([, w]) =>
+    WORDS.includes(w.toLowerCase()) ? String(WORDS.indexOf(w.toLowerCase())) : w.toLowerCase(),
+  );
   return new Set([...digits, ...words]);
 }
-const listOf = (v: unknown, max = 15) => [...new Set((Array.isArray(v) ? v : []).map((x) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)).filter(Boolean))].slice(0, max);
-const forbidden = (s: string, neverSay: string[]) => neverSay.find((w) => w.trim() && s.toLowerCase().includes(w.trim().toLowerCase()));
+const listOf = (v: unknown, max = 15) =>
+  [
+    ...new Set(
+      (Array.isArray(v) ? v : [])
+        .map((x) =>
+          String(x ?? '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 300),
+        )
+        .filter(Boolean),
+    ),
+  ].slice(0, max);
+const forbidden = (s: string, neverSay: string[]) =>
+  neverSay.find((w) => w.trim() && s.toLowerCase().includes(w.trim().toLowerCase()));
 
 /** Why a rewritten line can't be used, or null when code finds nothing wrong. */
 export function lineProblem(line: Line, after: string, neverSay: string[]): string | null {
   if (line.kind === 'skills') {
-    const items = after.replace(/^[^:]*:/, '').split(',').map((x) => x.trim()).filter(Boolean);
-    const same = items.length === line.items!.length && [...items].sort().join('\n') === [...line.items!].sort().join('\n');
+    const items = after
+      .replace(/^[^:]*:/, '')
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean);
+    const same =
+      items.length === line.items!.length && [...items].sort().join('\n') === [...line.items!].sort().join('\n');
     return same ? null : 'Skills can be reordered, but not added, removed or renamed';
   }
   if (after.length > line.text.length) return `It ran ${after.length - line.text.length} characters over the original`;
   const known = numbers(line.text);
   const added = [...numbers(after)].filter((n) => !known.has(n) && !known.has(`${n}+`)); // "60+" may become "60", never the other way round.
   if (added.length) return `It has a number the original doesn't: ${added.join(', ')}`;
-  if (/https?:|www\.|\S@\S/i.test(after) && !/https?:|www\.|\S@\S/i.test(line.text)) return 'It added a link or an address';
+  if (/https?:|www\.|\S@\S/i.test(after) && !/https?:|www\.|\S@\S/i.test(line.text))
+    return 'It added a link or an address';
   const word = forbidden(after, neverSay);
   return word ? `It used "${word}", which your settings rule out` : null;
 }
@@ -72,8 +97,11 @@ export function checkDraft(resume: Resume, rewrites: Record<string, unknown>, ne
   for (const [id, value] of Object.entries(rewrites)) {
     const line = lines.get(id);
     if (!line) continue; // Not a line on this résumé.
-    let after = String(value ?? '').replace(/\s+/g, ' ').trim();
-    if (line.kind === 'skills' && after) after = `${line.label}: ${after.replace(new RegExp(`^${line.label!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:\\s*`, 'i'), '')}`;
+    let after = String(value ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (line.kind === 'skills' && after)
+      after = `${line.label}: ${after.replace(new RegExp(`^${line.label!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:\\s*`, 'i'), '')}`;
     if (!after || after === line.text) continue;
     const problem = lineProblem(line, after, neverSay);
     if (problem) refused[id] = problem;
@@ -82,67 +110,122 @@ export function checkDraft(resume: Resume, rewrites: Record<string, unknown>, ne
   return { changes, refused };
 }
 
-const asksForLetter = (posting: string) => /cover letter|letter of (interest|intent|motivation)|motivation letter/i.test(posting);
+const asksForLetter = (posting: string) =>
+  /cover letter|letter of (interest|intent|motivation)|motivation letter/i.test(posting);
 
 export async function buildKit(jobId: number, progress: (step: string) => void = () => {}): Promise<void> {
   const profile = requireProfile();
   const job = jobById(jobId);
   if (!job) throw new Error("That role isn't on the board any more.");
-  run(`INSERT INTO kits(job_id, status) VALUES(?, 'building') ON CONFLICT(job_id) DO UPDATE SET status = 'building', error = NULL, updated_at = datetime('now')`, jobId);
+  run(
+    `INSERT INTO kits(job_id, status) VALUES(?, 'building') ON CONFLICT(job_id) DO UPDATE SET status = 'building', error = NULL, updated_at = datetime('now')`,
+    jobId,
+  );
   try {
     const kit = await prepare(profile, job, progress);
-    run(`UPDATE kits SET status = 'ready', kit = ?, error = NULL, updated_at = datetime('now') WHERE job_id = ?`, JSON.stringify(kit), jobId);
+    run(
+      `UPDATE kits SET status = 'ready', kit = ?, error = NULL, updated_at = datetime('now') WHERE job_id = ?`,
+      JSON.stringify(kit),
+      jobId,
+    );
     // Ready to send, so it leaves the new jobs for your board. A role you've already moved stays where you put it.
     run(`UPDATE jobs SET stage = 'to_apply', updated_at = datetime('now') WHERE id = ? AND stage = 'new'`, jobId);
-    log('resume', `${job.company}: résumé ready, ${kit.changes.length} line${kit.changes.length === 1 ? '' : 's'} tailored${kit.putBack.length ? `, ${kit.putBack.length} put back` : ''}`);
+    log(
+      'resume',
+      `${job.company}: résumé ready, ${kit.changes.length} line${kit.changes.length === 1 ? '' : 's'} tailored${kit.putBack.length ? `, ${kit.putBack.length} put back` : ''}`,
+    );
   } catch (e) {
-    run(`UPDATE kits SET status = 'failed', error = ?, updated_at = datetime('now') WHERE job_id = ?`, (e as Error).message.slice(0, 500), jobId);
+    run(
+      `UPDATE kits SET status = 'failed', error = ?, updated_at = datetime('now') WHERE job_id = ?`,
+      (e as Error).message.slice(0, 500),
+      jobId,
+    );
     throw e;
   }
 }
 
-async function prepare({ settings, about, resume }: { settings: Settings; about: string; resume: Resume }, job: Job, progress: (s: string) => void): Promise<Kit> {
+async function prepare(
+  { settings, about, resume }: { settings: Settings; about: string; resume: Resume },
+  job: Job,
+  progress: (s: string) => void,
+): Promise<Kit> {
   let posting = job.posting_text;
   if (job.url) {
     progress('Checking the posting is still open');
     const verdict = await checkPosting(job.url, job.title, settings.sources);
     // Keep a posting you pasted in; only fill a gap.
     saveVerdict(job.id, { ...verdict, text: posting ? undefined : verdict.text });
-    if (verdict.status === 'closed') throw new Error(`This posting looks closed (${verdict.reason}), so no résumé was made.`);
+    if (verdict.status === 'closed')
+      throw new Error(`This posting looks closed (${verdict.reason}), so no résumé was made.`);
     posting ??= verdict.text ?? null;
   }
-  if (!posting || posting.trim().length < 200) throw new Error("Rolebook couldn't read the posting. Open it, copy the text, and paste it into the Posting box for this role.");
+  if (!posting || posting.trim().length < 200)
+    throw new Error(
+      "Rolebook couldn't read the posting. Open it, copy the text, and paste it into the Posting box for this role.",
+    );
 
   const { neverSay, coverLetter: letterRule } = settings.resume;
   const wantsLetter = letterRule === 'always' || (letterRule === 'when-asked' && asksForLetter(posting));
   const lines = resumeLines(resume);
   const byId = new Map(lines.map((l) => [l.id, l]));
-  const common = { about, job: `${job.title} at ${job.company}`, posting: untrusted(posting), alreadySettled: bullets(settings.alreadySettled) };
+  const common = {
+    about,
+    job: `${job.title} at ${job.company}`,
+    posting: untrusted(posting),
+    alreadySettled: bullets(settings.alreadySettled),
+  };
   const context = { resume, job, posting };
 
   const draftOnce = (feedback: string, round: number) =>
     ask<Draft>({
-      kind: 'resume', model: settings.models.resume, maxCostUsd: settings.maxCostPerCallUsd, about: { ...context, round },
+      kind: 'resume',
+      model: settings.models.resume,
+      maxCostUsd: settings.maxCostPerCallUsd,
+      about: { ...context, round },
       prompt: fillPrompt('resume', {
-        ...common, feedback, neverSay: neverSay.join('; ') || '(none)',
-        lines: lines.map((l) => `[${l.id}, ${l.kind === 'skills' ? 'reorder only' : l.text.length}] ${l.text}`).join('\n'),
-        coverLetterRule: wantsLetter ? 'Write one, under 250 words: plain, specific and true, using only facts from the résumé and the notes above. Body only: no address, date or signature.' : 'Don\'t write one. Set "cover_letter" to null.',
+        ...common,
+        feedback,
+        neverSay: neverSay.join('; ') || '(none)',
+        lines: lines
+          .map((l) => `[${l.id}, ${l.kind === 'skills' ? 'reorder only' : l.text.length}] ${l.text}`)
+          .join('\n'),
+        coverLetterRule: wantsLetter
+          ? 'Write one, under 250 words: plain, specific and true, using only facts from the résumé and the notes above. Body only: no address, date or signature.'
+          : 'Don\'t write one. Set "cover_letter" to null.',
       }),
     });
   const reviewOnce = (changes: Record<string, string>, letter: string | null, before: string[]) =>
     ask<Review>({
-      kind: 'review', model: settings.models.review, maxCostUsd: settings.maxCostPerCallUsd, about: { ...context, changes },
+      kind: 'review',
+      model: settings.models.review,
+      maxCostUsd: settings.maxCostPerCallUsd,
+      about: { ...context, changes },
       prompt: fillPrompt('review', {
-        ...common, resume: lines.map((l) => `- ${l.text}`).join('\n'), coverLetter: letter ?? '(none)', beforeYouApply: bullets(before),
-        changes: Object.entries(changes).map(([id, after]) => `${id}\n  ORIGINAL: ${byId.get(id)!.text}\n  NEW: ${after}`).join('\n') || '(none)',
+        ...common,
+        resume: lines.map((l) => `- ${l.text}`).join('\n'),
+        coverLetter: letter ?? '(none)',
+        beforeYouApply: bullets(before),
+        changes:
+          Object.entries(changes)
+            .map(([id, after]) => `${id}\n  ORIGINAL: ${byId.get(id)!.text}\n  NEW: ${after}`)
+            .join('\n') || '(none)',
       }),
     });
   /** What the review says is wrong. A line it didn't mention counts as wrong, because nobody checked it. */
   const verdicts = (r: Review, changes: Record<string, string>) => {
     const seen = new Map((Array.isArray(r.lines) ? r.lines : []).map((l) => [l?.id, l]));
-    return Object.fromEntries(Object.keys(changes).flatMap((id) => (seen.get(id)?.ok === true ? [] : [[id, String(seen.get(id)?.problem || "The review didn't confirm this line").slice(0, 300)]])));
+    return Object.fromEntries(
+      Object.keys(changes).flatMap((id) =>
+        seen.get(id)?.ok === true
+          ? []
+          : [[id, String(seen.get(id)?.problem || "The review didn't confirm this line").slice(0, 300)]],
+      ),
+    );
   };
-  const letterOf = (d: Draft) => (wantsLetter && typeof d.cover_letter === 'string' && d.cover_letter.trim() ? d.cover_letter.trim().slice(0, 4000) : null);
+  const letterOf = (d: Draft) =>
+    wantsLetter && typeof d.cover_letter === 'string' && d.cover_letter.trim()
+      ? d.cover_letter.trim().slice(0, 4000)
+      : null;
   const letterProblem = (r: Review, letter: string | null) => {
     if (!letter) return null;
     const word = forbidden(letter, neverSay);
@@ -164,12 +247,19 @@ async function prepare({ settings, about, resume }: { settings: Settings; about:
 
   if (Object.keys(failed).length || badLetter) {
     const count = Object.keys(failed).length;
-    log('review', `${job.company}: sent back ${count ? `${count} line${count === 1 ? '' : 's'}` : ''}${count && badLetter ? ' and ' : ''}${badLetter ? 'the cover letter' : ''}`);
+    log(
+      'review',
+      `${job.company}: sent back ${count ? `${count} line${count === 1 ? '' : 's'}` : ''}${count && badLetter ? ' and ' : ''}${badLetter ? 'the cover letter' : ''}`,
+    );
     progress('Fixing what the review sent back');
     const feedback = `# Sent back by the review\nFix only these, or leave a line out to keep the original wording:\n${bullets(Object.entries(failed).map(([id, why]) => `${id}: ${why}`))}${badLetter ? `\n- cover_letter: ${badLetter}` : ''}`;
     const second = await draftOnce(feedback, 2);
     // Only the lines that failed may change now; the ones that passed stay as reviewed.
-    const redo = checkDraft(resume, Object.fromEntries(Object.entries(second.rewrites ?? {}).filter(([id]) => failed[id])), neverSay);
+    const redo = checkDraft(
+      resume,
+      Object.fromEntries(Object.entries(second.rewrites ?? {}).filter(([id]) => failed[id])),
+      neverSay,
+    );
     const secondLetter = badLetter ? letterOf(second) : null;
     progress('Reviewing the fixes');
     review = await reviewOnce(redo.changes, secondLetter, before);
@@ -183,7 +273,11 @@ async function prepare({ settings, about, resume }: { settings: Settings; about:
     }
     if (badLetter) {
       letter = secondLetter && !letterProblem(review, secondLetter) ? secondLetter : null;
-      if (!letter) before = listOf(['Write your own cover letter: the drafts here claimed something your résumé doesn\'t support.', ...before]);
+      if (!letter)
+        before = listOf([
+          "Write your own cover letter: the drafts here claimed something your résumé doesn't support.",
+          ...before,
+        ]);
     }
   }
 
@@ -199,6 +293,9 @@ async function prepare({ settings, about, resume }: { settings: Settings; about:
 }
 
 export function kitFor(jobId: number): { status: string; error: string | null; kit: Kit | null } | null {
-  const row = get<{ status: string; error: string | null; kit: string | null }>('SELECT status, error, kit FROM kits WHERE job_id = ?', jobId);
+  const row = get<{ status: string; error: string | null; kit: string | null }>(
+    'SELECT status, error, kit FROM kits WHERE job_id = ?',
+    jobId,
+  );
   return row ? { status: row.status, error: row.error, kit: row.kit ? JSON.parse(row.kit) : null } : null;
 }

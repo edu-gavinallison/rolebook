@@ -1,8 +1,23 @@
 // Changes single values inside settings.jsonc and leaves the rest of the text as it is, notes included.
 import { isDeepStrictEqual } from 'node:util';
-import { DEFAULTS, exampleFile, fileStatus, parseSettings, PERSONAL, readProfileFile, realLeftovers, stripComments, valueAt, writeProfileFile } from './settings.ts';
+import {
+  DEFAULTS,
+  exampleFile,
+  fileStatus,
+  parseSettings,
+  PERSONAL,
+  readProfileFile,
+  realLeftovers,
+  stripComments,
+  valueAt,
+  writeProfileFile,
+} from './settings.ts';
 
-interface Spot { start: number; end: number; group: boolean }
+interface Spot {
+  start: number;
+  end: number;
+  group: boolean;
+}
 
 /** Where each value is in the text, by its path, such as "search.roles". */
 function findValues(text: string): Map<string, Spot> {
@@ -18,7 +33,7 @@ function findValues(text: string): Map<string, Spot> {
     const quoted = /"(?:\\.|[^"\\])*"/y;
     quoted.lastIndex = i;
     const found = quoted.exec(text)?.[0];
-    if (!found) throw new Error("settings.jsonc can't be read. Fix it under \"Edit the whole file\" first.");
+    if (!found) throw new Error('settings.jsonc can\'t be read. Fix it under "Edit the whole file" first.');
     i = quoted.lastIndex;
     return JSON.parse(found) as string;
   };
@@ -29,8 +44,14 @@ function findValues(text: string): Map<string, Spot> {
     if (group || text[i] === '[') {
       const close = group ? '}' : ']';
       for (i++, skip(); i < text.length && text[i] !== close; skip()) {
-        if (text[i] === ',') { i++; continue; }
-        if (!group) { value(`${path}[]`); continue; }
+        if (text[i] === ',') {
+          i++;
+          continue;
+        }
+        if (!group) {
+          value(`${path}[]`);
+          continue;
+        }
         const key = string();
         skip();
         i++; // the colon
@@ -50,7 +71,8 @@ function findValues(text: string): Map<string, Spot> {
   return spots;
 }
 
-const written = (v: unknown) => (Array.isArray(v) ? `[${v.map((x) => JSON.stringify(x)).join(', ')}]` : JSON.stringify(v));
+const written = (v: unknown) =>
+  Array.isArray(v) ? `[${v.map((x) => JSON.stringify(x)).join(', ')}]` : JSON.stringify(v);
 const isGroup = (v: unknown) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** The same text with some values changed. Throws, in plain words, when a value isn't allowed. */
@@ -58,13 +80,20 @@ export function changeSettings(text: string, changes: Record<string, unknown>): 
   let out = text;
   const expected = JSON.parse(stripComments(text));
   for (const [path, value] of Object.entries(changes)) {
-    const known = path.split('.').every((k, i, all) => { const group = i ? valueAt(DEFAULTS, all.slice(0, i).join('.')) : DEFAULTS; return isGroup(group) && Object.hasOwn(group as object, k); });
-    if (!known || isGroup(valueAt(DEFAULTS, path)) || path === 'companies') throw new Error(`"${path}" can't be changed here.`);
+    const known = path.split('.').every((k, i, all) => {
+      const group = i ? valueAt(DEFAULTS, all.slice(0, i).join('.')) : DEFAULTS;
+      return isGroup(group) && Object.hasOwn(group as object, k);
+    });
+    if (!known || isGroup(valueAt(DEFAULTS, path)) || path === 'companies')
+      throw new Error(`"${path}" can't be changed here.`);
     const keys = path.split('.');
     keys.slice(0, -1).reduce((o, k) => (o[k] ??= {}), expected)[keys.at(-1)!] = value;
     const spots = findValues(out);
     const spot = spots.get(path);
-    if (spot) { out = out.slice(0, spot.start) + written(value) + out.slice(spot.end); continue; }
+    if (spot) {
+      out = out.slice(0, spot.start) + written(value) + out.slice(spot.end);
+      continue;
+    }
     // Not in the file yet: add it at the top of the closest group that is.
     let have = keys.length - 1;
     while (have > 0 && !spots.get(keys.slice(0, have).join('.'))?.group) have--;
@@ -75,7 +104,8 @@ export function changeSettings(text: string, changes: Record<string, unknown>): 
   }
   const { problems } = parseSettings(out);
   if (problems.length) throw new Error(problems.map((p) => p.replace(/^settings\.jsonc: /, '')).join(' '));
-  if (!isDeepStrictEqual(JSON.parse(stripComments(out)), expected)) throw new Error("That change couldn't be made safely, so nothing was saved. Use \"Edit the whole file\" instead.");
+  if (!isDeepStrictEqual(JSON.parse(stripComments(out)), expected))
+    throw new Error('That change couldn\'t be made safely, so nothing was saved. Use "Edit the whole file" instead.');
   return out;
 }
 
@@ -84,12 +114,15 @@ const emptyLike = (v: unknown) => (Array.isArray(v) ? [] : '');
 function leftovers(text: string): string[] {
   if (fileStatus('settings') === 'yours' && valueAt(parseSettings(text).settings, 'name') !== 'Alex Rivera') {
     const [mine, theirs] = [parseSettings(text).settings, parseSettings(exampleFile('settings')).settings];
-    const same = Object.keys(PERSONAL).filter((k) => isDeepStrictEqual(valueAt(mine, k), valueAt(theirs, k)) && String(valueAt(mine, k)));
+    const same = Object.keys(PERSONAL).filter(
+      (k) => isDeepStrictEqual(valueAt(mine, k), valueAt(theirs, k)) && String(valueAt(mine, k)),
+    );
     return realLeftovers(same);
   }
   return ['name', ...Object.keys(PERSONAL)];
 }
-const currentText = () => (fileStatus('settings') === 'missing' ? exampleFile('settings') : readProfileFile('settings')!);
+const currentText = () =>
+  fileStatus('settings') === 'missing' ? exampleFile('settings') : readProfileFile('settings')!;
 
 /** What the Settings form shows. */
 export function settingsForm(demo: boolean) {

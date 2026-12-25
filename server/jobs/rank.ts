@@ -12,8 +12,10 @@ const BATCH = 25;
 /** Newest first. The rest wait for the next run, so one big day can't run up a big bill. */
 export const MOST_PER_RUN = 100;
 
-const ASKS = /(minimum |basic |preferred |required )?(qualifications|requirements)|what you.{0,3}(ll| will)? (need|bring)|who you are|about you\b|you have\b|what we.{0,3}re looking for|must have|you might be/i;
-const TELLING = /years?\b|experience|degree|graduate|entry.level|licen[cs]e|clearance|authori[sz]ed|sponsor|hybrid|in.office|on.?site|relocat|based in|salary|\$\s?\d/i;
+const ASKS =
+  /(minimum |basic |preferred |required )?(qualifications|requirements)|what you.{0,3}(ll| will)? (need|bring)|who you are|about you\b|you have\b|what we.{0,3}re looking for|must have|you might be/i;
+const TELLING =
+  /years?\b|experience|degree|graduate|entry.level|licen[cs]e|clearance|authori[sz]ed|sponsor|hybrid|in.office|on.?site|relocat|based in|salary|\$\s?\d/i;
 
 /** The parts of a posting that decide a fit: how it opens, what it asks for, and any other line about level, place or pay. */
 export function gist(posting: string | null): string {
@@ -21,24 +23,48 @@ export function gist(posting: string | null): string {
   if (flat.length <= 1500) return flat;
   const at = Math.max(300, flat.slice(300).search(ASKS) + 300);
   const main = `${flat.slice(0, 300)} … ${flat.slice(at, at + 800)}`;
-  const rest = flat.slice(at + 800).split(/(?<=[.!?•])\s/).concat(flat.slice(300, at).split(/(?<=[.!?•])\s/)).filter((x) => TELLING.test(x)).map((x) => x.slice(0, 200)).join(' ');
+  const rest = flat
+    .slice(at + 800)
+    .split(/(?<=[.!?•])\s/)
+    .concat(flat.slice(300, at).split(/(?<=[.!?•])\s/))
+    .filter((x) => TELLING.test(x))
+    .map((x) => x.slice(0, 200))
+    .join(' ');
   return `${main} … ${rest.slice(0, 500)}`;
 }
 
-export async function rankNew(settings: Settings, about: string, progress: (step: string) => void = () => {}): Promise<{ kept: number; dropped: number }> {
-  const jobs = all<Job>(`SELECT * FROM jobs WHERE stage = 'new' AND score IS NULL AND source != 'you' AND COALESCE(live_status, '') != 'closed' ORDER BY posted_at DESC, id DESC LIMIT ?`, MOST_PER_RUN);
+export async function rankNew(
+  settings: Settings,
+  about: string,
+  progress: (step: string) => void = () => {},
+): Promise<{ kept: number; dropped: number }> {
+  const jobs = all<Job>(
+    `SELECT * FROM jobs WHERE stage = 'new' AND score IS NULL AND source != 'you' AND COALESCE(live_status, '') != 'closed' ORDER BY posted_at DESC, id DESC LIMIT ?`,
+    MOST_PER_RUN,
+  );
   if (!jobs.length) return { kept: 0, dropped: 0 };
-  const batches = Array.from({ length: Math.ceil(jobs.length / BATCH) }, (_, i) => jobs.slice(i * BATCH, (i + 1) * BATCH));
+  const batches = Array.from({ length: Math.ceil(jobs.length / BATCH) }, (_, i) =>
+    jobs.slice(i * BATCH, (i + 1) * BATCH),
+  );
   let kept = 0;
   let dropped = 0;
   let done = 0;
   progress(`Ranking ${jobs.length} new role${jobs.length === 1 ? '' : 's'}`);
   const problems: Error[] = [];
   await inParallel(batches, 3, async (batch) => {
-    const list = batch.map((j, i) => `${i}. ${j.title} at ${j.company} | ${j.location ?? 'place unknown'} | ${j.salary ?? 'pay unknown'} | posted ${j.posted_at ?? 'unknown'} | ${j.posting_text ? gist(j.posting_text) : "couldn't read the posting"}`).join('\n');
+    const list = batch
+      .map(
+        (j, i) =>
+          `${i}. ${j.title} at ${j.company} | ${j.location ?? 'place unknown'} | ${j.salary ?? 'pay unknown'} | posted ${j.posted_at ?? 'unknown'} | ${j.posting_text ? gist(j.posting_text) : "couldn't read the posting"}`,
+      )
+      .join('\n');
     try {
       const answer = await ask<{ roles?: { i: number; score: number; fit?: string }[] }>({
-        kind: 'rank', model: settings.models.rank, maxCostUsd: settings.maxCostPerCallUsd, timeoutMs: 6 * 60_000, about: { rows: batch },
+        kind: 'rank',
+        model: settings.models.rank,
+        maxCostUsd: settings.maxCostPerCallUsd,
+        timeoutMs: 6 * 60_000,
+        about: { rows: batch },
         prompt: fillPrompt('rank', { about, targets: targetsText(settings), candidates: untrusted(list, 60_000) }),
       });
       for (const r of Array.isArray(answer.roles) ? answer.roles : []) {

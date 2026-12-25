@@ -18,15 +18,25 @@ const todo = loadProfile().problems;
 try {
   execFileSync(config.claudeBin, ['--version'], { stdio: 'ignore' }); // Started the way the app starts it, so a pass here means the AI steps can run.
 } catch {
-  todo.push('Install Claude Code (https://code.claude.com/docs) for ranking, résumés and messages. Finding jobs works without it.' + (process.platform === 'win32' ? ' If you installed it with npm, set CLAUDE_BIN in .env to the full path of claude.exe: Rolebook can\'t start the .cmd file npm makes.' : ''));
+  todo.push(
+    'Install Claude Code (https://code.claude.com/docs) for ranking, résumés and messages. Finding jobs works without it.' +
+      (process.platform === 'win32'
+        ? " If you installed it with npm, set CLAUDE_BIN in .env to the full path of claude.exe: Rolebook can't start the .cmd file npm makes."
+        : ''),
+  );
 }
 const ai = aiProblem();
 if (ai) todo.push(ai);
 
 const { autopilot, search } = loadProfile().settings;
-const cost = autopilot.enabled || search.weekly.enabled
-  ? `\nGood to know: once it's set up, Rolebook uses Claude by itself, up to $${autopilot.maxCostPerDayUsd} a day for preparing applications${search.weekly.enabled ? ', plus a weekly web search' : ''}. To change that, see "Each day" in Settings on the Setup screen.`
-  : '';
+const cost =
+  autopilot.enabled || search.weekly.enabled
+    ? `\nGood to know: once it's set up, Rolebook uses Claude by itself, up to $${autopilot.maxCostPerDayUsd} a day for preparing applications${search.weekly.enabled ? ', plus a weekly web search' : ''}. To change that, see "Each day" in Settings on the Setup screen.`
+    : '';
 
 const page = `http://localhost:${config.port}/#/setup`;
-console.log(todo.length ? `\nNext: run npm start, then open ${page}\nYou can drop in your résumé, fill in your settings and answer a few questions there. No files to edit.\n\nStill to do:\n${todo.map((t) => `  • ${t}`).join('\n')}\n${cost}` : `\nAll set. Run: npm start\n${cost}`);
+console.log(
+  todo.length
+    ? `\nNext: run npm start, then open ${page}\nYou can drop in your résumé, fill in your settings and answer a few questions there. No files to edit.\n\nStill to do:\n${todo.map((t) => `  • ${t}`).join('\n')}\n${cost}`
+    : `\nAll set. Run: npm start\n${cost}`,
+);

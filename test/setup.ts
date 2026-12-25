@@ -7,8 +7,17 @@ import { after } from 'node:test';
 
 export const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rolebook-test-'));
 Object.assign(process.env, {
-  ROLEBOOK_PROFILE: path.join(dir, 'profile'), ROLEBOOK_DATA: path.join(dir, 'data'), ROLEBOOK_DEMO: process.env.TEST_DEMO ?? '0', ROLEBOOK_DEMO_DELAY_MS: '0',
-  CLAUDE_BIN: path.join(dir, 'no-such-claude'), CLAUDE_AUTH: 'api-key', ANTHROPIC_API_KEY: 'test-key', HOST: '127.0.0.1', PORT: '4321', ROLEBOOK_TOKEN: '', ROLEBOOK_ALLOWED_HOSTS: '',
+  ROLEBOOK_PROFILE: path.join(dir, 'profile'),
+  ROLEBOOK_DATA: path.join(dir, 'data'),
+  ROLEBOOK_DEMO: process.env.TEST_DEMO ?? '0',
+  ROLEBOOK_DEMO_DELAY_MS: '0',
+  CLAUDE_BIN: path.join(dir, 'no-such-claude'),
+  CLAUDE_AUTH: 'api-key',
+  ANTHROPIC_API_KEY: 'test-key',
+  HOST: '127.0.0.1',
+  PORT: '4321',
+  ROLEBOOK_TOKEN: '',
+  ROLEBOOK_ALLOWED_HOSTS: '',
 });
 after(() => {
   try {
@@ -22,7 +31,8 @@ after(() => {
 export async function writeProfile() {
   const { config } = await import('../server/config.ts');
   fs.mkdirSync(config.profileDir, { recursive: true });
-  const read = (name: string) => fs.readFileSync(path.join(config.exampleDir, name), 'utf8').replaceAll('Alex Rivera', 'Sam Example');
+  const read = (name: string) =>
+    fs.readFileSync(path.join(config.exampleDir, name), 'utf8').replaceAll('Alex Rivera', 'Sam Example');
   const write = (name: string, text: string) => fs.writeFileSync(path.join(config.profileDir, name), text);
   // The example's shape, with every line and personal setting changed.
   for (const name of ['about.md', 'resume.md']) write(name, read(name).replace(/^(### .*|[^#\n<].*)$/gm, '$1 too'));

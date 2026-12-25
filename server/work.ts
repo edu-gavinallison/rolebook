@@ -10,11 +10,19 @@ export interface Work {
 const running = new Map<string, Work>();
 export const listWork = () => [...running.values()];
 
-export function startWork(key: string, part: Part, label: string, task: (progress: (step: string) => void) => Promise<unknown>): Promise<void> {
+export function startWork(
+  key: string,
+  part: Part,
+  label: string,
+  task: (progress: (step: string) => void) => Promise<unknown>,
+): Promise<void> {
   if (running.has(key)) throw new Error("That's already running.");
   const work: Work = { key, part, label, step: '' };
   running.set(key, work);
   return task((step) => void (work.step = step))
-    .then(() => {}, (e: Error) => log(part, `${label}: ${e.message}`, 'warn'))
+    .then(
+      () => {},
+      (e: Error) => log(part, `${label}: ${e.message}`, 'warn'),
+    )
     .finally(() => running.delete(key));
 }

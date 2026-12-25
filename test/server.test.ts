@@ -21,10 +21,27 @@ type Reply = { status: number; headers: http.IncomingHttpHeaders; body: string }
 const ask = (path: string, o: { method?: string; headers?: Record<string, string>; body?: unknown } = {}) =>
   new Promise<Reply>((resolve, reject) => {
     const body = o.body === undefined ? '' : JSON.stringify(o.body);
-    const req = http.request({ host: '127.0.0.1', port, path, method: o.method ?? 'GET', headers: { host: `localhost:${port}`, ...(o.method && o.method !== 'GET' ? { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(body)) } : {}), ...o.headers } }, (res) => {
-      let answer = '';
-      res.on('data', (d) => (answer += d)).on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body: answer }));
-    });
+    const req = http.request(
+      {
+        host: '127.0.0.1',
+        port,
+        path,
+        method: o.method ?? 'GET',
+        headers: {
+          host: `localhost:${port}`,
+          ...(o.method && o.method !== 'GET'
+            ? { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(body)) }
+            : {}),
+          ...o.headers,
+        },
+      },
+      (res) => {
+        let answer = '';
+        res
+          .on('data', (d) => (answer += d))
+          .on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body: answer }));
+      },
+    );
     req.on('error', reject).end(body);
   });
 const add = { method: 'POST', body: { company: 'Acme', title: 'Analyst', url: 'https://acme.example/1' } };
@@ -34,17 +51,35 @@ test('the app and its files are served with a strict policy', async () => {
   assert.equal(page.status, 200);
   assert.match(String(page.headers['content-security-policy']), /script-src 'self'/);
   assert.doesNotMatch(String(page.headers['content-security-policy']), /unsafe/);
-  assert.doesNotMatch(page.body, /<script(?![^>]*src=)|<style|\sstyle=|\son\w+=/, 'nothing inline, or the policy would block it');
+  assert.doesNotMatch(
+    page.body,
+    /<script(?![^>]*src=)|<style|\sstyle=|\son\w+=/,
+    'nothing inline, or the policy would block it',
+  );
 });
 
 test('only files in web/ can be read', async () => {
-  for (const path of ['/../.env', '/%2e%2e/.env', '/..%2f.env', '/.env', '/web/app.js', '/server/config.ts', '/package.json', '//etc/passwd']) assert.equal((await ask(path)).status, 404, path);
+  for (const path of [
+    '/../.env',
+    '/%2e%2e/.env',
+    '/..%2f.env',
+    '/.env',
+    '/web/app.js',
+    '/server/config.ts',
+    '/package.json',
+    '//etc/passwd',
+  ])
+    assert.equal((await ask(path)).status, 404, path);
   assert.equal((await ask('/api/files/..%2f..%2f.env')).status, 404);
   assert.equal((await ask('/api/files/constructor')).status, 404);
 });
 
 test('other websites cannot use the server through your browser', async () => {
-  assert.equal((await ask('/api/state', { headers: { host: 'evil.example' } })).status, 403, 'a name that was pointed at this computer');
+  assert.equal(
+    (await ask('/api/state', { headers: { host: 'evil.example' } })).status,
+    403,
+    'a name that was pointed at this computer',
+  );
   assert.equal((await ask('/api/jobs', { ...add, headers: { origin: 'https://evil.example' } })).status, 403);
   assert.equal((await ask('/api/jobs', { ...add, headers: { 'sec-fetch-site': 'cross-site' } })).status, 403);
   assert.equal((await ask('/api/jobs', { ...add, headers: { 'content-type': 'text/plain' } })).status, 415);
@@ -54,8 +89,14 @@ test('other websites cannot use the server through your browser', async () => {
 test('roles can be added, changed, exported and deleted', async () => {
   assert.equal((await ask('/api/jobs', add)).status, 409, 'already added above');
   assert.equal((await ask('/api/jobs', { method: 'POST', body: { company: 'Acme' } })).status, 400);
-  const { id } = JSON.parse((await ask('/api/jobs', { method: 'POST', body: { company: 'No Link', title: 'Clerk', posting_text: 'Hello' } })).body);
-  assert.equal((await ask(`/api/jobs/${id}`, { method: 'PATCH', body: { stage: 'to_apply', notes: 'Call first' } })).status, 200);
+  const { id } = JSON.parse(
+    (await ask('/api/jobs', { method: 'POST', body: { company: 'No Link', title: 'Clerk', posting_text: 'Hello' } }))
+      .body,
+  );
+  assert.equal(
+    (await ask(`/api/jobs/${id}`, { method: 'PATCH', body: { stage: 'to_apply', notes: 'Call first' } })).status,
+    200,
+  );
   const { job } = JSON.parse((await ask(`/api/jobs/${id}`)).body);
   assert.deepEqual([job.url, job.stage, job.notes, job.posting_text], [null, 'to_apply', 'Call first', 'Hello']);
   assert.match((await ask('/api/export')).body, /No Link/);
@@ -68,7 +109,10 @@ test('AI work waits for setup, and a broken settings file is not saved', async (
   const search = await ask('/api/search', { method: 'POST', body: {} });
   assert.equal(search.status, 400);
   assert.match(search.body, /Finish setup first/);
-  assert.match((await ask('/api/files/settings', { method: 'PUT', body: { text: '{ "nope": 1 }' } })).body, /isn't a setting/);
+  assert.match(
+    (await ask('/api/files/settings', { method: 'PUT', body: { text: '{ "nope": 1 }' } })).body,
+    /isn't a setting/,
+  );
   assert.equal(JSON.parse((await ask('/api/files/settings')).body).text, '');
 });
 
@@ -77,7 +121,8 @@ test('with a token set, everything but the sign-in page needs it', async () => {
   config.token = token;
   try {
     assert.equal((await ask('/')).headers.location, '/signin.html');
-    for (const path of ['/api/state', '/api/export', '/documents/1/resume', '/app.js']) assert.equal((await ask(path)).status, 401, path);
+    for (const path of ['/api/state', '/api/export', '/documents/1/resume', '/app.js'])
+      assert.equal((await ask(path)).status, 401, path);
     assert.equal((await ask('/signin.html')).status, 200);
     assert.equal((await ask('/api/signin', { method: 'POST', body: { token: 'wrong' } })).status, 401);
     const ok = await ask('/api/signin', { method: 'POST', body: { token } });
@@ -92,7 +137,8 @@ test('with a token set, everything but the sign-in page needs it', async () => {
 });
 
 test('guessing the token is slowed down', () => {
-  const from = (remoteAddress: string) => ({ headers: {}, socket: { remoteAddress } }) as unknown as http.IncomingMessage;
+  const from = (remoteAddress: string) =>
+    ({ headers: {}, socket: { remoteAddress } }) as unknown as http.IncomingMessage;
   const guess = (t: string, now: number, ip = '192.168.1.9') => signIn(from(ip), t, 'the-right-token-000', now).status;
   for (let i = 0; i < 5; i++) assert.equal(guess('no', 1000), 401);
   assert.equal(guess('the-right-token-000', 2000), 429);
@@ -103,17 +149,35 @@ test('guessing the token is slowed down', () => {
 });
 
 test('a token works only on the sign-in page, where guesses are counted', () => {
-  assert.ok(!signedIn({ headers: { authorization: 'Bearer the-right-token-000' } } as http.IncomingMessage, 'the-right-token-000'));
+  assert.ok(
+    !signedIn(
+      { headers: { authorization: 'Bearer the-right-token-000' } } as http.IncomingMessage,
+      'the-right-token-000',
+    ),
+  );
 });
 
-test('the database and its side files are private, even in a folder that is not', { skip: process.platform === 'win32' }, () => {
-  for (const f of ['rolebook.db', 'rolebook.db-wal', 'rolebook.db-shm']) assert.equal(fs.statSync(path.join(config.dataDir, f)).mode & 0o077, 0, f);
-});
+test(
+  'the database and its side files are private, even in a folder that is not',
+  { skip: process.platform === 'win32' },
+  () => {
+    for (const f of ['rolebook.db', 'rolebook.db-wal', 'rolebook.db-shm'])
+      assert.equal(fs.statSync(path.join(config.dataDir, f)).mode & 0o077, 0, f);
+  },
+);
 
 test('a résumé can be uploaded only by the app itself, and is not kept', async () => {
-  const send = (headers: Record<string, string>) => ask('/api/resume-file', { method: 'POST', body: 'A made-up résumé with enough words in it to count as one, for this test.', headers });
+  const send = (headers: Record<string, string>) =>
+    ask('/api/resume-file', {
+      method: 'POST',
+      body: 'A made-up résumé with enough words in it to count as one, for this test.',
+      headers,
+    });
   assert.equal((await send({})).status, 415, 'a form cannot send it');
-  assert.equal((await send({ 'content-type': 'application/octet-stream', origin: 'https://evil.example' })).status, 403);
+  assert.equal(
+    (await send({ 'content-type': 'application/octet-stream', origin: 'https://evil.example' })).status,
+    403,
+  );
   const ok = await send({ 'content-type': 'application/octet-stream' });
   assert.match(JSON.parse(ok.body).text, /enough words/);
   assert.equal(JSON.parse((await ask('/api/setup')).body).files.resume.status, 'missing');

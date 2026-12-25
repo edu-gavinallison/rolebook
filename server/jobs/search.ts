@@ -26,7 +26,11 @@ interface Angle {
 
 /** One plain angle per role, used when the planning answer can't be read. */
 const fallbackAngles = (s: Settings): Angle[] =>
-  s.search.roles.map((r) => ({ name: r, brief: `Openings for ${r}`, queries: s.search.locations.slice(0, 3).map((l) => `${r} ${s.search.level} ${l} careers`) }));
+  s.search.roles.map((r) => ({
+    name: r,
+    brief: `Openings for ${r}`,
+    queries: s.search.locations.slice(0, 3).map((l) => `${r} ${s.search.level} ${l} careers`),
+  }));
 
 export async function runSearch(progress: (step: string) => void = () => {}) {
   const { settings, about } = requireProfile();
@@ -37,11 +41,23 @@ export async function runSearch(progress: (step: string) => void = () => {}) {
   progress('Planning the search');
   const recent = kv.get<string[]>('recent_queries', []);
   const plan = await ask<{ angles?: Angle[] }>({
-    kind: 'plan', model: models.plan, maxCostUsd, about: { settings },
-    prompt: fillPrompt('search-plan', { targets, today, helpers: String(search.helpers), recentQueries: bullets(recent.slice(-24)) }),
+    kind: 'plan',
+    model: models.plan,
+    maxCostUsd,
+    about: { settings },
+    prompt: fillPrompt('search-plan', {
+      targets,
+      today,
+      helpers: String(search.helpers),
+      recentQueries: bullets(recent.slice(-24)),
+    }),
   });
   let angles = (Array.isArray(plan.angles) ? plan.angles : [])
-    .map((a) => ({ name: text(a?.name) ?? '', brief: text(a?.brief) ?? '', queries: (Array.isArray(a?.queries) ? a.queries : []).map((q) => text(q)).filter((q): q is string => Boolean(q)) }))
+    .map((a) => ({
+      name: text(a?.name) ?? '',
+      brief: text(a?.brief) ?? '',
+      queries: (Array.isArray(a?.queries) ? a.queries : []).map((q) => text(q)).filter((q): q is string => Boolean(q)),
+    }))
     .filter((a) => a.name && a.queries.length);
   if (!angles.length) angles = fallbackAngles(settings);
   angles = angles.slice(0, search.helpers);
@@ -50,8 +66,21 @@ export async function runSearch(progress: (step: string) => void = () => {}) {
   const problems: string[] = [];
   const answers = await inParallel(angles, search.helpers, (angle) =>
     ask<{ rows?: unknown[] }>({
-      kind: 'search', model: models.search, maxCostUsd, webSearch: true, maxTurns: search.searchesPerHelper + 3, timeoutMs: 8 * 60_000, about: { settings, angle },
-      prompt: fillPrompt('search-helper', { targets, today, angle: `${angle.name}: ${angle.brief}`, queries: bullets(angle.queries), maxSearches: String(search.searchesPerHelper), maxAgeDays: String(search.maxAgeDays) }),
+      kind: 'search',
+      model: models.search,
+      maxCostUsd,
+      webSearch: true,
+      maxTurns: search.searchesPerHelper + 3,
+      timeoutMs: 8 * 60_000,
+      about: { settings, angle },
+      prompt: fillPrompt('search-helper', {
+        targets,
+        today,
+        angle: `${angle.name}: ${angle.brief}`,
+        queries: bullets(angle.queries),
+        maxSearches: String(search.searchesPerHelper),
+        maxAgeDays: String(search.maxAgeDays),
+      }),
     }).catch((e: Error) => {
       problems.push(e.message);
       return { rows: [] };
@@ -60,10 +89,20 @@ export async function runSearch(progress: (step: string) => void = () => {}) {
   if (problems.length === angles.length) throw new Error(`None of the search helpers finished. ${problems[0]}`);
   kv.set('recent_queries', [...recent, ...angles.flatMap((a) => a.queries)].slice(-60));
 
-  const rows = answers.flatMap((a) => (Array.isArray(a.rows) ? a.rows : [])).map((r) => toJobRow(r)).filter((r): r is JobRow => r !== null);
+  const rows = answers
+    .flatMap((a) => (Array.isArray(a.rows) ? a.rows : []))
+    .map((r) => toJobRow(r))
+    .filter((r): r is JobRow => r !== null);
   const board = all<Job>('SELECT company, title, url, location FROM jobs');
   const oldest = new Date(Date.now() - search.maxAgeDays * 86_400_000).toISOString().slice(0, 10);
-  const fresh = dedupe(rows).filter((r) => !isReposter(r.url) && !isJobList(r.url) && !wasSkipped(r.url) && !(r.posted_at && r.posted_at < oldest) && !board.some((b) => sameJob(b, r)));
+  const fresh = dedupe(rows).filter(
+    (r) =>
+      !isReposter(r.url) &&
+      !isJobList(r.url) &&
+      !wasSkipped(r.url) &&
+      !(r.posted_at && r.posted_at < oldest) &&
+      !board.some((b) => sameJob(b, r)),
+  );
 
   progress(`Checking ${fresh.length} postings are still open`);
   const checked = await inParallel(fresh, 4, async (r) => {
@@ -77,13 +116,26 @@ export async function runSearch(progress: (step: string) => void = () => {}) {
     if (problem) skip(row, problem);
     return !problem;
   });
-  const { ids } = addJobs(suited.map(({ row, verdict }) => ({ ...row, posting_text: verdict.text ?? null, live_status: verdict.status, live_note: verdict.reason })), 'search');
+  const { ids } = addJobs(
+    suited.map(({ row, verdict }) => ({
+      ...row,
+      posting_text: verdict.text ?? null,
+      live_status: verdict.status,
+      live_note: verdict.reason,
+    })),
+    'search',
+  );
   await rankNew(settings, about, progress);
   const kept = ids.filter((id) => jobById(id));
   // Employers with a job list we can read join the daily check, so the next opening there is found for free.
-  if (!config.demo) for (const id of kept) if (detectBoard(jobById(id)!.url)) addCompany(jobById(id)!.company, jobById(id)!.url);
+  if (!config.demo)
+    for (const id of kept) if (detectBoard(jobById(id)!.url)) addCompany(jobById(id)!.company, jobById(id)!.url);
   const added = kept.length;
   const closed = checked.length - open.length;
-  log('search', `Searched ${angles.length} angles: ${rows.length} postings found, ${rows.length - fresh.length} skipped (repeats, lists, too old, or seen before), ${closed} already closed, ${open.length - added} not a fit, ${added} added to your board${problems.length ? `. ${problems.length} helper${problems.length === 1 ? '' : 's'} didn't finish` : ''}`, problems.length ? 'warn' : 'info');
+  log(
+    'search',
+    `Searched ${angles.length} angles: ${rows.length} postings found, ${rows.length - fresh.length} skipped (repeats, lists, too old, or seen before), ${closed} already closed, ${open.length - added} not a fit, ${added} added to your board${problems.length ? `. ${problems.length} helper${problems.length === 1 ? '' : 's'} didn't finish` : ''}`,
+    problems.length ? 'warn' : 'info',
+  );
   return { found: rows.length, closed, added };
 }

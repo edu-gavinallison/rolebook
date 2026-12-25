@@ -1,0 +1,7 @@
+companies.json
+package-lock.json
+profile/
+data/
+profile.example/
+prompts/
+*.md

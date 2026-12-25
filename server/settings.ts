@@ -50,7 +50,13 @@ export function stripComments(text: string): string {
 }
 
 const kindOf = (v: unknown) => (Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v);
-const KIND_WORDS: Record<string, string> = { list: 'a list in [ ]', string: 'text in quotes', number: 'a number', boolean: 'true or false', object: 'a group in { }' };
+const KIND_WORDS: Record<string, string> = {
+  list: 'a list in [ ]',
+  string: 'text in quotes',
+  number: 'a number',
+  boolean: 'true or false',
+  object: 'a group in { }',
+};
 
 /** Lay the user's values over the defaults, reporting typos and wrong types instead of ignoring them. */
 function merge(base: any, given: any, where: string, problems: string[]): any {
@@ -76,13 +82,19 @@ export function parseSettings(text: string): { settings: Settings; problems: str
   try {
     raw = JSON.parse(stripComments(text));
   } catch (e) {
-    return { settings: structuredClone(DEFAULTS), problems: [`settings.jsonc can't be read: ${(e as Error).message}. A missing comma or quote is the usual cause.`] };
+    return {
+      settings: structuredClone(DEFAULTS),
+      problems: [`settings.jsonc can't be read: ${(e as Error).message}. A missing comma or quote is the usual cause.`],
+    };
   }
-  if (kindOf(raw) !== 'object') return { settings: structuredClone(DEFAULTS), problems: ['settings.jsonc must start with { and end with }.'] };
+  if (kindOf(raw) !== 'object')
+    return { settings: structuredClone(DEFAULTS), problems: ['settings.jsonc must start with { and end with }.'] };
   const s: Settings = merge(DEFAULTS, raw, '', problems);
   const check = (ok: boolean, message: string) => void (ok || problems.push(`settings.jsonc: ${message}`));
-  const range = (n: number, lo: number, hi: number, name: string) => check(n >= lo && n <= hi, `"${name}" must be from ${lo} to ${hi}.`);
-  const time = (t: string, name: string) => check(/^([01]\d|2[0-3]):[0-5]\d$/.test(t), `"${name}" must be a 24-hour time such as "07:00".`);
+  const range = (n: number, lo: number, hi: number, name: string) =>
+    check(n >= lo && n <= hi, `"${name}" must be from ${lo} to ${hi}.`);
+  const time = (t: string, name: string) =>
+    check(/^([01]\d|2[0-3]):[0-5]\d$/.test(t), `"${name}" must be a 24-hour time such as "07:00".`);
   time(s.search.weekly.time, 'search.weekly.time');
   time(s.companyCheck.time, 'companyCheck.time');
   check(DAYS.includes(s.search.weekly.day.toLowerCase()), '"search.weekly.day" must be a day such as "Sunday".');
@@ -96,9 +108,16 @@ export function parseSettings(text: string): { settings: Settings; problems: str
   range(s.outreach.noteMaxCharacters, 100, 1000, 'outreach.noteMaxCharacters');
   range(s.maxCostPerCallUsd, 0.05, 50, 'maxCostPerCallUsd');
   check(['letter', 'a4'].includes(s.resume.pageSize), '"resume.pageSize" must be "letter" or "a4".');
-  check(['when-asked', 'always', 'never'].includes(s.resume.coverLetter), '"resume.coverLetter" must be "when-asked", "always" or "never".');
-  for (const [k, m] of Object.entries(s.models)) check(/^[a-z0-9][\w.\-:[\]]*$/i.test(m), `"models.${k}" isn't a model name.`);
-  check(s.companies.every((c) => c && typeof c.name === 'string' && typeof c.careersUrl === 'string'), 'each company needs "name" and "careersUrl".');
+  check(
+    ['when-asked', 'always', 'never'].includes(s.resume.coverLetter),
+    '"resume.coverLetter" must be "when-asked", "always" or "never".',
+  );
+  for (const [k, m] of Object.entries(s.models))
+    check(/^[a-z0-9][\w.\-:[\]]*$/i.test(m), `"models.${k}" isn't a model name.`);
+  check(
+    s.companies.every((c) => c && typeof c.name === 'string' && typeof c.careersUrl === 'string'),
+    'each company needs "name" and "careersUrl".',
+  );
   if (s.timezone !== 'auto') {
     try {
       new Intl.DateTimeFormat('en', { timeZone: s.timezone });
@@ -139,7 +158,8 @@ export function writeProfileFile(file: ProfileFile, text: string) {
   fs.writeFileSync(target, text, { mode: 0o600 });
 }
 
-export const exampleFile = (file: ProfileFile) => fs.readFileSync(path.join(config.exampleDir, PROFILE_FILES[file]), 'utf8');
+export const exampleFile = (file: ProfileFile) =>
+  fs.readFileSync(path.join(config.exampleDir, PROFILE_FILES[file]), 'utf8');
 /** Whether a file is there, and whether it's yours or still the made-up example. */
 export function fileStatus(file: ProfileFile): 'missing' | 'example' | 'yours' {
   const text = readProfileFile(file);
@@ -162,18 +182,31 @@ export function createStarterFiles(): string[] {
 
 /** Settings that describe the example person, where a leftover would quietly give you someone else's results. */
 export const PERSONAL: Record<string, string> = {
-  'search.roles': 'job titles', 'search.locations': 'places', 'search.notes': 'anything else about the job', alreadySettled: 'things already decided', 'outreach.school': 'your school',
+  'search.roles': 'job titles',
+  'search.locations': 'places',
+  'search.notes': 'anything else about the job',
+  alreadySettled: 'things already decided',
+  'outreach.school': 'your school',
 };
 /** Choices that you may share with the example person. One match is likely your own answer; several are a form nobody finished. */
 const COMMON = ['search.roles', 'search.locations', 'search.notes'];
 export const realLeftovers = (same: string[]) => (same.length === 1 && COMMON.includes(same[0]) ? [] : same);
 export const valueAt = (s: any, key: string) => key.split('.').reduce((v, k) => v?.[k], s);
 
-const STILL: Record<string, string> = { 'settings.jsonc': 'Your settings are', 'about.md': '"About you" is', 'resume.md': 'Your résumé is' };
+const STILL: Record<string, string> = {
+  'settings.jsonc': 'Your settings are',
+  'about.md': '"About you" is',
+  'resume.md': 'Your résumé is',
+};
 /** What is still there from the made-up example, in words that say where to look. */
 function exampleLeftovers(files: Record<string, string>, settings: Settings): string[] {
   const at = (s: any, key: string) => JSON.stringify(valueAt(s, key));
-  const linesOf = (md: string) => md.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^##? /.test(l));
+  const linesOf = (md: string) =>
+    md
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !/^##? /.test(l));
   return Object.entries(files).flatMap(([name, mine]) => {
     const example = fs.readFileSync(path.join(config.exampleDir, name), 'utf8');
     if (!mine.trim()) return []; // Already reported as missing.
@@ -181,11 +214,19 @@ function exampleLeftovers(files: Record<string, string>, settings: Settings): st
     if (name === 'settings.jsonc') {
       const theirs = parseSettings(example).settings;
       const left = realLeftovers(Object.keys(PERSONAL).filter((key) => at(settings, key) === at(theirs, key)));
-      return left.length ? [`Settings still have the example person's details in: ${left.map((k) => PERSONAL[k]).join(', ')}. Change them, or clear the ones you don't need.`] : [];
+      return left.length
+        ? [
+            `Settings still have the example person's details in: ${left.map((k) => PERSONAL[k]).join(', ')}. Change them, or clear the ones you don't need.`,
+          ]
+        : [];
     }
     const theirs = new Set(linesOf(example));
     const left = linesOf(mine).filter((l) => theirs.has(l));
-    return left.length ? [`${name} still has ${left.length === 1 ? 'a line' : `${left.length} lines`} from the made-up example, starting with "${left[0].slice(0, 80)}". Replace or delete ${left.length === 1 ? 'it' : 'them'}.`] : [];
+    return left.length
+      ? [
+          `${name} still has ${left.length === 1 ? 'a line' : `${left.length} lines`} from the made-up example, starting with "${left[0].slice(0, 80)}". Replace or delete ${left.length === 1 ? 'it' : 'them'}.`,
+        ]
+      : [];
   });
 }
 
@@ -201,7 +242,13 @@ export function loadProfile(): Profile {
   const settingsText = readProfileFile('settings');
   const about = readProfileFile('about') ?? '';
   const resumeText = readProfileFile('resume') ?? '';
-  const { settings, problems } = settingsText == null ? { settings: structuredClone(DEFAULTS), problems: ['Your settings are missing. Fill in Settings on the Setup screen.'] } : parseSettings(settingsText);
+  const { settings, problems } =
+    settingsText == null
+      ? {
+          settings: structuredClone(DEFAULTS),
+          problems: ['Your settings are missing. Fill in Settings on the Setup screen.'],
+        }
+      : parseSettings(settingsText);
   if (settings.timezone === 'auto') settings.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let resume: Resume | null = null;
   try {
@@ -210,13 +257,21 @@ export function loadProfile(): Profile {
   } catch (e) {
     problems.push((e as Error).message);
   }
-  if (!about.trim()) problems.push('"About you" is empty. Answer a few questions on the Setup screen, or write it yourself.');
+  if (!about.trim())
+    problems.push('"About you" is empty. Answer a few questions on the Setup screen, or write it yourself.');
   if (settingsText != null && !settings.name) problems.push('Settings: add your name.');
-  if (settingsText != null && !settings.search.roles.length) problems.push('Settings: add the job titles you want, or there is nothing to search for.');
+  if (settingsText != null && !settings.search.roles.length)
+    problems.push('Settings: add the job titles you want, or there is nothing to search for.');
   if (!config.demo) {
     // Starter files are a made-up person. Searching or building a résumé with their details would be worse than stopping.
-    problems.push(...exampleLeftovers({ 'settings.jsonc': settingsText ?? '', 'about.md': about, 'resume.md': resumeText }, settings));
-    if (settings.name === 'Alex Rivera' || resume?.name === 'Alex Rivera') problems.push('The example name, Alex Rivera, is still in your files.');
+    problems.push(
+      ...exampleLeftovers(
+        { 'settings.jsonc': settingsText ?? '', 'about.md': about, 'resume.md': resumeText },
+        settings,
+      ),
+    );
+    if (settings.name === 'Alex Rivera' || resume?.name === 'Alex Rivera')
+      problems.push('The example name, Alex Rivera, is still in your files.');
   }
   return { settings, about, resume, problems };
 }

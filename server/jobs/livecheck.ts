@@ -22,10 +22,27 @@ const MAX_TEXT = 30_000;
 const CLOSED_TEXT =
   /no longer (accepting|available|open|active|being accepted|posted)|(position|job|role|opening|vacancy) (has been|is|was) (filled|closed|removed|expired|cancell?ed)|not (currently )?accepting (new )?applications|applications? (are|is) (now )?closed|(job|position) not found|(page|job) you (are|were|'re) looking for (doesn't|does not|no longer|can't|cannot|could not|couldn't)/i;
 /** "Open until the position is filled" is a live posting, not a closed one. */
-const UNTIL_FILLED = /\b(until|once|when|before|unless)\s+(the|this|a)?\s*(position|role|job|opening|vacancy)\s+(is|has been)\s+(filled|closed)/gi;
-const GENERAL_PAGE = /^(\/[a-z]{2}(-[a-z]{2})?)?(\/(careers?|jobs?|join(-us)?|work-with-us|opportunities|open-(positions|roles)|positions|search))*$/i;
+const UNTIL_FILLED =
+  /\b(until|once|when|before|unless)\s+(the|this|a)?\s*(position|role|job|opening|vacancy)\s+(is|has been)\s+(filled|closed)/gi;
+const GENERAL_PAGE =
+  /^(\/[a-z]{2}(-[a-z]{2})?)?(\/(careers?|jobs?|join(-us)?|work-with-us|opportunities|open-(positions|roles)|positions|search))*$/i;
 
-const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", rsquo: "'", lsquo: "'", ldquo: '"', rdquo: '"', mdash: '—', ndash: '–', bull: '•', hellip: '…' };
+const ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  rsquo: "'",
+  lsquo: "'",
+  ldquo: '"',
+  rdquo: '"',
+  mdash: '—',
+  ndash: '–',
+  bull: '•',
+  hellip: '…',
+};
 
 const HIDDEN = new Set(['script', 'style', 'noscript', 'svg', 'head', 'template']);
 const BLOCK_ENDS = new Set(['p', 'div', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'tr', 'section', 'ul', 'ol']);
@@ -95,7 +112,12 @@ export function embeddedPosting(html: string): { title?: string; description?: s
     try {
       const data = JSON.parse(html.slice(start + 1, end));
       const posting = [data, data?.['@graph']].flat().find((x) => [x?.['@type']].flat().includes('JobPosting'));
-      if (posting) return { title: posting.title, description: posting.description && htmlToText(htmlToText(String(posting.description))), validThrough: posting.validThrough };
+      if (posting)
+        return {
+          title: posting.title,
+          description: posting.description && htmlToText(htmlToText(String(posting.description))),
+          validThrough: posting.validThrough,
+        };
     } catch {
       /* Not readable; try the next block. */
     }
@@ -119,21 +141,31 @@ export function movedToList(requested: string, final: string): boolean {
   const from = new URL(requested).pathname.replace(/\/+$/, '');
   const to = new URL(final);
   const toPath = to.pathname.replace(/\/+$/, '');
-  return /[?&](error|not_?found)=/i.test(to.search) || isJobList(final) || (from.startsWith(`${toPath}/`) && !/=[^&]*\d/.test(to.search));
+  return (
+    /[?&](error|not_?found)=/i.test(to.search) ||
+    isJobList(final) ||
+    (from.startsWith(`${toPath}/`) && !/=[^&]*\d/.test(to.search))
+  );
 }
 
 /** Does the page show most of the title's own words? Half isn't enough: a list of similar jobs has that many. */
 export function mentionsTitle(body: string, title: string): boolean {
-  const words = plainText(title).split(' ').filter((w) => w.length > 2 && !/^(and|for|with|new|grad|graduate|entry|level|junior|program|20\d\d)$/.test(w));
+  const words = plainText(title)
+    .split(' ')
+    .filter((w) => w.length > 2 && !/^(and|for|with|new|grad|graduate|entry|level|junior|program|20\d\d)$/.test(w));
   const page = ` ${plainText(body)} `;
   return !words.length || words.filter((w) => page.includes(` ${w}`)).length / words.length > 0.6;
 }
 
 /** Decide from a fetched page. */
-export function judgePage(p: { requested: string; final: string; status: number; html: string; title: string }, now = new Date()): Verdict {
+export function judgePage(
+  p: { requested: string; final: string; status: number; html: string; title: string },
+  now = new Date(),
+): Verdict {
   if (p.status === 404 || p.status === 410) return { status: 'closed', reason: 'The page is gone' };
   if (p.status !== 200) return { status: 'unverified', reason: `The site answered HTTP ${p.status}` };
-  if (movedToList(p.requested, p.final)) return { status: 'closed', reason: 'The link now opens a general careers page' };
+  if (movedToList(p.requested, p.final))
+    return { status: 'closed', reason: 'The link now opens a general careers page' };
   const posting = embeddedPosting(p.html);
   const until = new Date(posting?.validThrough ?? NaN);
   if (until < now) return { status: 'closed', reason: `The posting expired on ${until.toISOString().slice(0, 10)}` };
@@ -160,7 +192,14 @@ function wholeBoard(api: string): ReturnType<typeof getJson> {
 async function askBoard(link: string, wanted: string, sources: Settings['sources']): Promise<Verdict | null> {
   const open = (title: unknown, text: string): Verdict => {
     const actual = String(title ?? '').trim();
-    return { status: 'live', reason: mentionsTitle(actual, wanted) ? 'Open on the company job board' : `Open, but the employer calls this job "${actual}"`, text: text.slice(0, MAX_TEXT), title: actual || undefined };
+    return {
+      status: 'live',
+      reason: mentionsTitle(actual, wanted)
+        ? 'Open on the company job board'
+        : `Open, but the employer calls this job "${actual}"`,
+      text: text.slice(0, MAX_TEXT),
+      title: actual || undefined,
+    };
   };
   const p = postingApi(link);
   if (!p || !sources[p.system]) return null;
@@ -169,20 +208,32 @@ async function askBoard(link: string, wanted: string, sources: Settings['sources
     if (status !== 200) return null;
     const job = (json.jobs ?? []).find((x: any) => x.id === p.id);
     if (!job) return { status: 'closed', reason: 'No longer on the company job board' };
-    return open(job.title, `${job.title}\n${job.location ?? ''}\n\n${job.descriptionPlain ?? htmlToText(String(job.descriptionHtml ?? ''))}`);
+    return open(
+      job.title,
+      `${job.title}\n${job.location ?? ''}\n\n${job.descriptionPlain ?? htmlToText(String(job.descriptionHtml ?? ''))}`,
+    );
   }
   if (status === 404 || status === 410) return { status: 'closed', reason: 'No longer on the company job board' };
   if (status !== 200) return null;
   const body =
     p.system === 'greenhouse'
       ? `${json.title}\n${json.location?.name ?? ''}\n\n${htmlToText(htmlToText(String(json.content ?? '')))}` // Greenhouse escapes its HTML once more.
-      : [json.text, json.categories?.location, json.descriptionPlain, ...(json.lists ?? []).map((l: any) => `${l.text}\n${htmlToText(String(l.content ?? ''))}`), json.additionalPlain].filter(Boolean).join('\n\n');
+      : [
+          json.text,
+          json.categories?.location,
+          json.descriptionPlain,
+          ...(json.lists ?? []).map((l: any) => `${l.text}\n${htmlToText(String(l.content ?? ''))}`),
+          json.additionalPlain,
+        ]
+          .filter(Boolean)
+          .join('\n\n');
   return open(p.system === 'greenhouse' ? json.title : json.text, body);
 }
 
 /** Check one posting. */
 export async function checkPosting(link: string, title: string, sources: Settings['sources']): Promise<Verdict> {
-  if (config.demo) return { status: 'live', reason: 'Open (demo)', text: demoPosting('A made-up employer', title, 'Denver, CO') };
+  if (config.demo)
+    return { status: 'live', reason: 'Open (demo)', text: demoPosting('A made-up employer', title, 'Denver, CO') };
   try {
     if (isJobList(link)) return { status: 'unverified', reason: 'This link opens a list of jobs, not one posting' };
     const fromBoard = await askBoard(link, title, sources).catch(() => null);
@@ -199,9 +250,11 @@ export async function checkPosting(link: string, title: string, sources: Setting
 export async function inParallel<T, R>(items: T[], width: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
-  await Promise.all(Array.from({ length: Math.min(width, items.length) }, async () => {
-    for (let i = next++; i < items.length; i = next++) out[i] = await fn(items[i]);
-  }));
+  await Promise.all(
+    Array.from({ length: Math.min(width, items.length) }, async () => {
+      for (let i = next++; i < items.length; i = next++) out[i] = await fn(items[i]);
+    }),
+  );
   return out;
 }
 
@@ -210,7 +263,11 @@ export function saveVerdict(id: number, v: Verdict) {
   run(
     `UPDATE jobs SET live_status = ?, live_note = ?, live_checked_at = datetime('now'), posting_text = COALESCE(?, posting_text),
        stage = CASE WHEN ? = 'closed' AND stage = 'new' THEN 'closed' ELSE stage END, updated_at = datetime('now') WHERE id = ?`,
-    v.status, v.reason, v.text ?? null, v.status, id,
+    v.status,
+    v.reason,
+    v.text ?? null,
+    v.status,
+    id,
   );
 }
 
@@ -227,6 +284,7 @@ export async function recheckOpenRoles(sources: Settings['sources'], limit = 40)
     return v;
   });
   const closed = verdicts.filter((v) => v.status === 'closed').length;
-  if (rows.length) log('search', `Checked ${rows.length} saved posting${rows.length === 1 ? '' : 's'}: ${closed} closed`);
+  if (rows.length)
+    log('search', `Checked ${rows.length} saved posting${rows.length === 1 ? '' : 's'}: ${closed} closed`);
   return { checked: rows.length, closed };
 }

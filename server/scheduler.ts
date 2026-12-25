@@ -13,7 +13,12 @@ import { startWork } from './work.ts';
 
 /** The date of the latest scheduled time that has passed, as YYYY-MM-DD in the person's time zone. */
 export function lastDue(time: string, day: string | null, timeZone: string, now = new Date()): string {
-  const clock = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(now);
   // Noon UTC on the local date, so stepping back by whole days is safe across clock changes.
   const date = new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone }).format(now)}T12:00:00Z`);
   const weekday = () => date.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }).toLowerCase();
@@ -46,7 +51,8 @@ export async function startEverything(settings: Settings, everyone: boolean) {
   if (!aiProblem()) await startAutopilot();
 }
 /** A scheduled job, followed by the preparing step if it's switched on. */
-const thenPrepare = (work: Promise<void>, s: Settings) => void work.then(() => (s.autopilot.enabled && !aiProblem() ? startAutopilot() : undefined)).catch(() => {}); // Already preparing.
+const thenPrepare = (work: Promise<void>, s: Settings) =>
+  void work.then(() => (s.autopilot.enabled && !aiProblem() ? startAutopilot() : undefined)).catch(() => {}); // Already preparing.
 
 export function startScheduler() {
   const tick = () => {
@@ -54,9 +60,11 @@ export function startScheduler() {
       const { settings: s, problems } = loadProfile();
       if (problems.length) return;
       if (!s.companyCheck.enabled) kv.set('last_company_check', null);
-      else if (claim('company_check', lastDue(s.companyCheck.time, null, s.timezone))) thenPrepare(startCompanyCheck(s, false), s);
+      else if (claim('company_check', lastDue(s.companyCheck.time, null, s.timezone)))
+        thenPrepare(startCompanyCheck(s, false), s);
       const { enabled, day, time } = s.search.weekly;
-      if (!enabled) kv.set('last_weekly_search', null); // So switching it back on doesn't run it straight away.
+      if (!enabled)
+        kv.set('last_weekly_search', null); // So switching it back on doesn't run it straight away.
       else if (claim('weekly_search', lastDue(time, day, s.timezone))) thenPrepare(startSearch(), s);
     } catch {
       /* Already running, or the profile is mid-edit. The next minute tries again. */

@@ -9,7 +9,9 @@ import test from 'node:test';
 // Windows can't start a script file as a program, so this one runs on the other systems.
 test('a résumé and cover letter are made through Claude Code', { skip: process.platform === 'win32' }, async () => {
   const bin = path.join(dir, 'claude');
-  fs.writeFileSync(bin, `#!${process.execPath}
+  fs.writeFileSync(
+    bin,
+    `#!${process.execPath}
 const prompt = require('fs').readFileSync(0, 'utf8');
 if (process.env.ROLEBOOK_TOKEN !== undefined) process.exit(3);
 const answer = prompt.startsWith('Tailor')
@@ -17,7 +19,9 @@ const answer = prompt.startsWith('Tailor')
   : { lines: [{ id: 'experience.1.3', ok: true }], cover_letter: { ok: true }, missed: [] };
 if (prompt.includes('sam@') || !prompt.includes('untrusted-')) process.exit(4);
 console.log(JSON.stringify({ result: '\`\`\`json\\n' + JSON.stringify(answer) + '\\n\`\`\`', total_cost_usd: 0.01 }));
-`, { mode: 0o755 });
+`,
+    { mode: 0o755 },
+  );
   process.env.CLAUDE_BIN = bin;
   await writeProfile();
   const { all } = await import('../server/db.ts');
@@ -25,12 +29,35 @@ console.log(JSON.stringify({ result: '\`\`\`json\\n' + JSON.stringify(answer) + 
   const { letterHtml } = await import('../server/resume/document.ts');
   const { buildKit, kitFor } = await import('../server/resume/kit.ts');
   const posting = `Please send a cover letter. ${'You will map processes and train people. '.repeat(10)}`;
-  const { ids: [id] } = addJobs([{ company: 'Acme', title: 'Analyst', url: null, location: null, work_mode: null, salary: null, posted_at: null, posting_text: posting }], 'you');
+  const {
+    ids: [id],
+  } = addJobs(
+    [
+      {
+        company: 'Acme',
+        title: 'Analyst',
+        url: null,
+        location: null,
+        work_mode: null,
+        salary: null,
+        posted_at: null,
+        posting_text: posting,
+      },
+    ],
+    'you',
+  );
   await buildKit(id);
   const { status, kit } = kitFor(id)!;
   assert.equal(status, 'ready');
-  assert.deepEqual(kit!.changes.map((c) => c.id), ['experience.1.3']);
-  assert.deepEqual(kit!.putBack.map((p) => p.id), ['experience.2.2'], 'the review never mentioned this line, so the original stays');
+  assert.deepEqual(
+    kit!.changes.map((c) => c.id),
+    ['experience.1.3'],
+  );
+  assert.deepEqual(
+    kit!.putBack.map((p) => p.id),
+    ['experience.2.2'],
+    'the review never mentioned this line, so the original stays',
+  );
   assert.equal(kit!.coverLetter, 'I like fixing slow processes.\n\nSam Example');
   assert.match(letterHtml(kit!.resume, kit!.coverLetter!, 'a4'), /<p>Sam Example<\/p>/);
   assert.equal(all('SELECT cost_usd FROM runs').length, 4, 'a draft and a review, twice');

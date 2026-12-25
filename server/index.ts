@@ -19,10 +19,16 @@ if (config.demo) (await import('./demo-data.ts')).fillSampleBoard();
 
 const server = createServer();
 server.on('error', (e: NodeJS.ErrnoException) => {
-  console.error(e.code === 'EADDRINUSE' ? `Port ${config.port} is already in use. Is Rolebook already running? Set PORT in .env to use another.` : `Rolebook couldn't start: ${e.message}`);
+  console.error(
+    e.code === 'EADDRINUSE'
+      ? `Port ${config.port} is already in use. Is Rolebook already running? Set PORT in .env to use another.`
+      : `Rolebook couldn't start: ${e.message}`,
+  );
   process.exit(1);
 });
 server.listen(config.port, config.host, () => {
-  console.log(`Rolebook is running${config.demo ? ' with made-up demo data' : ''}. Open http://${isLoopback(config.host) ? 'localhost' : config.host}:${config.port}\nPress Ctrl+C to stop.`);
+  console.log(
+    `Rolebook is running${config.demo ? ' with made-up demo data' : ''}. Open http://${isLoopback(config.host) ? 'localhost' : config.host}:${config.port}\nPress Ctrl+C to stop.`,
+  );
   if (!config.demo) startScheduler();
 });
