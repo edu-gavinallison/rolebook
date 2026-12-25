@@ -123,6 +123,10 @@ export async function roleScreen(id) {
   );
   // These save by themselves, so there is no button to forget.
   const saved = h('p', { class: 'quiet small field', role: 'status' }, 'Saves as you type.');
+  const tell = (text, bad = false) => {
+    saved.textContent = text;
+    saved.className = `${bad ? 'bad' : 'quiet'} small field`;
+  };
   const typed = () => Object.fromEntries(new FormData(next));
   /** What Rolebook has now. Only what you changed is sent, so a page left open elsewhere can't undo it. */
   const known = { next_step: j.next_step ?? '', next_date: j.next_date ?? '', notes: j.notes ?? '' };
@@ -140,12 +144,12 @@ export async function roleScreen(id) {
       }
       await reload();
     } catch (e) {
-      saved.textContent = `Not saved. ${e.message}`;
+      tell(`Not saved. ${e.message}`, true);
       return false;
     }
     if (JSON.stringify(sent) === JSON.stringify(typed())) {
       delete next.dataset.changed;
-      saved.textContent = 'Saved.';
+      tell('Saved.');
     }
     return true;
   };
@@ -154,7 +158,7 @@ export async function roleScreen(id) {
     {
       oninput: () => {
         next.dataset.changed = '1';
-        saved.textContent = 'Saving…';
+        tell('Saving…');
         clearTimeout(typing);
         typing = setTimeout(saveTyped, 600);
       },

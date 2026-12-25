@@ -215,7 +215,7 @@ export function fillSampleBoard() {
       'Name two references',
       'Confirm you can start within four weeks of an offer',
     ],
-    emphasis: 'Moved clear writing and organizing to the front of those lines, because the posting asks for both.',
+    emphasis: 'Brought clear writing and organizing to the front of some lines, because the posting asks for both.',
   };
   for (const id of [1, 7]) run(`INSERT INTO kits(job_id, status, kit) VALUES(?, 'ready', ?)`, id, JSON.stringify(kit));
 

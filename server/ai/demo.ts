@@ -47,7 +47,7 @@ export async function demoAnswer(a: Ask): Promise<unknown> {
       rewrites,
       cover_letter: null,
       before_you_apply: ['Confirm you can start within four weeks of an offer', 'Attach an unofficial transcript'],
-      emphasis: 'Moved clear writing and organizing to the front of those lines, because the posting asks for both.',
+      emphasis: 'Brought clear writing and organizing to the front of some lines, because the posting asks for both.',
     };
   }
   if (a.kind === 'review') {
