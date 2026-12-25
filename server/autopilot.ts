@@ -7,7 +7,7 @@ import { inParallel } from './jobs/livecheck.ts';
 import { jobById, type Job } from './jobs/tracker.ts';
 import { findPeople } from './outreach.ts';
 import { buildKit, kitFor } from './resume/kit.ts';
-import { requireProfile } from './settings.ts';
+import { requireProfile, settingsNow } from './settings.ts';
 import { canSpend as underLimit } from './spending.ts';
 import { isWorking, startWork } from './work.ts';
 
@@ -34,13 +34,17 @@ export async function runAutopilot(
   asked = false,
 ): Promise<{ ready: number; people: number }> {
   const { settings, about } = requireProfile();
-  const { rolesPerDay, findPeople: wantsPeople, maxCostPerDayUsd } = settings.autopilot;
+  const { rolesPerDay } = settings.autopilot;
   const most = asked ? rolesPerDay : Math.max(0, rolesPerDay - preparedToday());
   const problem = aiProblem();
   if (problem) throw new Error(problem);
-  const canSpend = () => underLimit(settings);
+  /** Settings are read again before each step, so switching something off counts from the next step on. */
+  const current = () => settingsNow(settings);
+  const goOn = () => asked || current().autopilot.enabled;
+  const canSpend = () => goOn() && underLimit(current());
   if (!canSpend()) {
-    log('app', `Paused for today: AI use reached your $${maxCostPerDayUsd} daily limit`, 'warn');
+    if (goOn())
+      log('app', `Paused for today: AI use reached your $${current().autopilot.maxCostPerDayUsd} daily limit`, 'warn');
     return { ready: 0, people: 0 };
   }
 
@@ -79,14 +83,14 @@ export async function runAutopilot(
       }
       ready++;
       kv.set('prepared', { day: today(), count: preparedToday() + 1 });
-      if (wantsPeople && canSpend() && !isWorking(`people-${job.id}`)) {
+      if (current().autopilot.findPeople && canSpend() && !isWorking(`people-${job.id}`)) {
         await startWork(`people-${job.id}`, 'outreach', `People at ${job.company}`, () => findPeople(job.id));
         people += get<{ n: number }>('SELECT COUNT(*) AS n FROM contacts WHERE job_id = ?', job.id)!.n;
       }
       return;
     }
   });
-  if (!most) return { ready, people }; // Today's roles were prepared earlier.
+  if (!most || (!goOn() && !ready)) return { ready, people }; // Today's roles were prepared earlier, or it was switched off.
   log(
     'app',
     ready
@@ -95,7 +99,7 @@ export async function runAutopilot(
         ? `None of the ${failures} role${failures === 1 ? '' : 's'} tried could be prepared. Open one to see why`
         : canSpend()
           ? 'Nothing new was a strong enough fit to prepare today'
-          : `Stopped at your $${maxCostPerDayUsd} daily limit for AI use`,
+          : `Stopped at your $${current().autopilot.maxCostPerDayUsd} daily limit for AI use`,
     ready ? 'info' : 'warn',
   );
   return { ready, people };

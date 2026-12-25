@@ -9,7 +9,7 @@ import { ask } from '../ai/claude.ts';
 import { bullets, fillPrompt, targetsText } from '../ai/prompts.ts';
 import { config } from '../config.ts';
 import { all, kv, log } from '../db.ts';
-import { requireProfile, type Settings } from '../settings.ts';
+import { requireProfile, settingsNow, type Settings } from '../settings.ts';
 import { canSpend } from '../spending.ts';
 import { detectBoard } from './boards.ts';
 import { addCompany } from './companies.ts';
@@ -36,7 +36,11 @@ const fallbackAngles = (s: Settings): Angle[] =>
 /** `byItself` is true for the weekly search, which keeps to the daily limit. One you start yourself isn't held back. */
 export async function runSearch(progress: (step: string) => void = () => {}, byItself = false) {
   const { settings, about } = requireProfile();
-  const goOn = () => !byItself || canSpend(settings);
+  /** Read again before each step, so switching the weekly search off counts from the next step on. */
+  const goOn = () => {
+    const now = settingsNow(settings);
+    return !byItself || (now.search.weekly.enabled && canSpend(now));
+  };
   if (!goOn()) {
     log(
       'search',
@@ -72,6 +76,7 @@ export async function runSearch(progress: (step: string) => void = () => {}, byI
     .filter((a) => a.name && a.queries.length);
   if (!angles.length) angles = fallbackAngles(settings);
   angles = angles.slice(0, search.helpers);
+  if (!goOn()) return { found: 0, closed: 0, added: 0 };
 
   progress(`${angles.length} helpers searching`);
   const problems: string[] = [];

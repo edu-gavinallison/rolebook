@@ -289,6 +289,12 @@ export function loadProfile(): Profile {
   return { settings, about, resume, problems };
 }
 
+/** Your settings as they are now, for work that has been running a while. If the file can't be read, say because you're halfway through editing it, the ones in use stay. */
+export function settingsNow(inUse: Settings): Settings {
+  const { settings, problems } = loadProfile();
+  return problems.length ? inUse : settings;
+}
+
 /** The profile, or an error that lists what to fix. Every AI feature starts here. */
 export function requireProfile(): Profile & { resume: Resume } {
   const p = loadProfile();

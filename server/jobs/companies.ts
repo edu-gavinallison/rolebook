@@ -202,6 +202,8 @@ export async function checkCompanies(
   let added = 0;
   let tooSenior = 0;
   let failed = 0;
+  /** Lists that gave no answer at all. */
+  let silent = 0;
   let done = 0;
 
   /** Saved company by company, so closing Rolebook halfway loses nothing. */
@@ -290,6 +292,7 @@ export async function checkCompanies(
               c.id,
             );
             const answered = e instanceof NoSuchBoard || e instanceof BadAnswer;
+            if (!answered) silent++;
             unreached[system] = answered ? 0 : (unreached[system] ?? 0) + 1;
             if (e instanceof BadAnswer && errors[system] !== null) errors[system] = (errors[system] ?? 0) + 1;
             if ((errors[system] ?? 0) >= MOST_ERRORS) {
@@ -339,7 +342,7 @@ export async function checkCompanies(
     );
   else if (opts.everyone && readable.length)
     log('search', 'Every company job list was read in the last 6 hours, so there is nothing new to read yet');
-  return { read: reached, failed, added };
+  return { read: reached, failed, added, offline: offline || (silent > 0 && silent === done) };
 }
 
 /** The list just read says which saved roles are still open, so they don't need checking one by one. */

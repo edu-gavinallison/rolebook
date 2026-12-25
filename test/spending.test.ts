@@ -3,12 +3,15 @@
 import { dir, writeProfile } from './setup.ts';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { before, beforeEach, test } from 'node:test';
+import { Readable } from 'node:stream';
+import { before, beforeEach, mock, test } from 'node:test';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const skip = process.platform === 'win32';
@@ -114,7 +117,8 @@ test('automatic work stops at the daily limit, between steps too', { skip }, asy
   });
   for (let i = 0; i < 6; i++) addJob(`Co ${i}`, { score: 90, url: 'https://example.com/' });
   const { ready } = await runAutopilot(undefined, true);
-  assert.ok(ready >= 1 && ready <= 2, `${ready} prepared`);
+  // Two are prepared at a time, so when the limit is reached a third may have begun. It is finished.
+  assert.ok(ready >= 1 && ready <= 3, `${ready} prepared`);
 });
 
 test('the weekly search keeps to the daily limit, and one you start does not', { skip }, async () => {
@@ -150,6 +154,120 @@ test('with the switch off, the daily check spends nothing', { skip }, async () =
   assert.equal(asked().length, 0);
   await day(3, true);
   assert.ok(asked().length > 0, 'and with it on, the job is ranked');
+});
+
+test('switching automatic work off counts from the next step on', { skip }, async () => {
+  const { tick } = await import('../server/scheduler.ts');
+  const { runAutopilot } = await import('../server/autopilot.ts');
+  const { whenDone } = await import('../server/work.ts');
+  claude(RANK + KIT);
+  const on = (s: any) => (s.companyCheck.enabled = s.autopilot.enabled = true);
+  addJob('Acme', { url: 'https://example.com/' });
+  await set(on);
+  tick(new Date('2027-03-01T23:00:00Z'));
+  tick(new Date('2027-03-02T23:00:00Z')); // The check has started. Now you switch the rest off.
+  await set((s) => {
+    s.companyCheck.enabled = true;
+    s.autopilot.enabled = false;
+  });
+  await whenDone('company-check');
+  await new Promise((r) => setTimeout(r, 30));
+  await whenDone('autopilot');
+  assert.equal(asked().length, 0);
+
+  // And in the middle of preparing: the ranking that has begun is finished, and nothing follows.
+  await set(on);
+  const file = JSON.stringify(path.join(dir, 'profile', 'settings.jsonc'));
+  claude(`const fs = require('fs'); const s = JSON.parse(fs.readFileSync(${file}, 'utf8')); s.autopilot.enabled = false;
+    fs.writeFileSync(${file}, JSON.stringify(s)); ${RANK}${KIT}`);
+  await runAutopilot();
+  assert.equal(asked().length, 1);
+});
+
+test('people are not looked for once that is switched off', { skip }, async () => {
+  const { runAutopilot } = await import('../server/autopilot.ts');
+  const file = JSON.stringify(path.join(dir, 'profile', 'settings.jsonc'));
+  await set((s) => (s.autopilot.findPeople = true));
+  addJob('Acme', { score: 90, url: 'https://example.com/' });
+  claude(`const fs = require('fs'); const s = JSON.parse(fs.readFileSync(${file}, 'utf8')); s.autopilot.findPeople = false;
+    fs.writeFileSync(${file}, JSON.stringify(s)); ${KIT}`);
+  assert.equal((await runAutopilot(undefined, true)).ready, 1);
+  assert.ok(!asked().some((p) => p.startsWith('Find')));
+});
+
+test('scheduled work that did not get through is tried again, a few times', { skip }, async () => {
+  const { tick } = await import('../server/scheduler.ts');
+  const { whenDone } = await import('../server/work.ts');
+  await set((s) => {
+    s.search.weekly = { ...s.search.weekly, enabled: true, day: 'Monday', time: '06:00' };
+    s.timezone = 'UTC';
+  });
+  fs.writeFileSync(
+    bin,
+    `#!${process.execPath}\nrequire('fs').appendFileSync(${JSON.stringify(calls)}, 'x\\n=====\\n'); process.exit(1);`,
+    { mode: 0o755 },
+  );
+  const at = async (time: string) => {
+    tick(new Date(`2027-03-${time}:00Z`));
+    await whenDone('search');
+    return asked().length;
+  };
+  await at('07T23:00'); // Switching it on waits for Monday.
+  assert.equal(await at('08T06:00'), 1);
+  assert.equal(await at('08T06:05'), 1, 'not at once');
+  assert.equal(await at('08T06:10'), 2);
+  assert.equal(await at('08T06:20'), 2, 'and the pause gets longer');
+  assert.equal(await at('08T06:30'), 3);
+  assert.equal(await at('09T12:00'), 3, 'then it waits for next week');
+  claude('return { angles: [], rows: [] };');
+  const before = await at('15T06:00');
+  assert.ok(before > 3);
+  assert.equal(await at('15T09:00'), before, 'once it got through, it is done');
+
+  fs.writeFileSync(bin, `#!${process.execPath}\nprocess.exit(1);`, { mode: 0o755 });
+  await at('22T06:00');
+  claude('return { angles: [], rows: [] };');
+  const { startSearch } = await import('../server/scheduler.ts');
+  await startSearch();
+  const mine = asked().length;
+  assert.equal(await at('22T09:00'), mine, 'a search you start yourself takes its place');
+});
+
+test('a daily check that starts with no connection is tried again the same day', { skip }, async () => {
+  const { tick } = await import('../server/scheduler.ts');
+  const { whenDone } = await import('../server/work.ts');
+  await set((s) => {
+    s.companyCheck.enabled = true;
+    s.autopilot.enabled = false;
+    s.timezone = 'UTC';
+    s.companies = [{ name: 'Acme', careersUrl: 'https://jobs.lever.co/acme' }];
+  });
+  let online = false;
+  let asked = 0;
+  const site = mock.method(https, 'get', (_url: unknown, _options: unknown, answer: (res: unknown) => void) => {
+    asked++;
+    const req = Object.assign(new EventEmitter(), { destroy: () => {}, setTimeout: () => {} });
+    setImmediate(() => {
+      if (!online) return req.emit('error', new Error('no connection'));
+      answer(Object.assign(Readable.from([Buffer.from('[]')]), { statusCode: 200, headers: {} }));
+    });
+    return req;
+  });
+  const at = async (time: string) => {
+    tick(new Date(`2027-03-${time}:00Z`));
+    await whenDone('company-check');
+    return asked;
+  };
+  try {
+    await at('01T23:00');
+    assert.equal(await at('02T23:00'), 1);
+    assert.equal(await at('02T23:01'), 1);
+    online = true;
+    assert.equal(await at('02T23:10'), 2);
+    assert.equal(await at('02T23:59'), 2);
+  } finally {
+    site.mock.restore();
+  }
 });
 
 test('a check that is due while one is running is tried again, not lost', { skip }, async () => {

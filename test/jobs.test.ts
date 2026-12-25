@@ -223,7 +223,7 @@ test('the company check adds only new, matching roles and survives a broken boar
         }
       : { status: 500, json: null };
   };
-  assert.deepEqual(await checkCompanies(settings, { get }), { read: 1, failed: 1, added: 1 });
+  assert.deepEqual(await checkCompanies(settings, { get }), { read: 1, failed: 1, added: 1, offline: false });
   assert.ok(!asked.some((u) => u.includes('workable')), 'a source that is switched off is never contacted');
   assert.equal(all('SELECT last_result FROM companies WHERE name = ?', 'Good Co')[0].last_result, '2 open, 1 match');
   assert.equal((await checkCompanies(settings, { get, everyone: true })).added, 0);
