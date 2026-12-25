@@ -107,7 +107,7 @@ export async function readBoard(system: System, board: string, get: GetJson = ge
     if (r.status === 404) throw new NoSuchBoard('board not found; check the careers link');
     if (r.status === 429) throw new SlowDown();
     if (r.status !== 200) throw new BadAnswer(`the board answered HTTP ${r.status}`);
-    return r.json;
+    return r.json ?? {};
   };
   const rows: {
     title: unknown;
@@ -118,7 +118,11 @@ export async function readBoard(system: System, board: string, get: GetJson = ge
     text?: () => string;
     textApi?: string;
   }[] = [];
-  const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+  /** An error page can arrive marked as fine. Taking it for an empty list would close every job you saved from there. */
+  const list = (v: unknown): any[] => {
+    if (!Array.isArray(v)) throw new BadAnswer("the board's answer wasn't a list of jobs");
+    return v;
+  };
   if (system === 'greenhouse') {
     const api = `https://boards-api${eu(board)}.greenhouse.io/v1/boards/${id}/jobs`;
     for (const x of list((await load(api)).jobs))

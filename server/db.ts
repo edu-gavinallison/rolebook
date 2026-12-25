@@ -87,6 +87,12 @@ CREATE TABLE IF NOT EXISTS events (
 );
 
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+-- Remembers the highest number a deleted role had. New roles count on from there: see addJobs in jobs/tracker.ts.
+CREATE TRIGGER IF NOT EXISTS keep_job_number AFTER DELETE ON jobs BEGIN
+  INSERT INTO kv(key, value) VALUES('last_job', OLD.id)
+    ON CONFLICT(key) DO UPDATE SET value = MAX(CAST(value AS INTEGER), OLD.id);
+END;
 `);
 /** Columns added after the first release, for databases made before them. */
 function addColumn(table: string, column: string, type: string): boolean {

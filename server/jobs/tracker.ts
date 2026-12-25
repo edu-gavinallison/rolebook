@@ -64,8 +64,20 @@ export function addJobs(rows: NewJob[], source: string): { ids: number[]; known:
     }
     if (twin) {
       run(
-        `UPDATE jobs SET stage = 'new', url = ?, live_status = ?, live_note = 'Open again', live_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`,
+        // What's new replaces what was there. What's missing doesn't, and text you pasted gives way only to text you paste.
+        `UPDATE jobs SET stage = 'new', url = COALESCE(?, url), location = COALESCE(?, location), work_mode = COALESCE(?, work_mode),
+           salary = COALESCE(?, salary), posted_at = COALESCE(?, posted_at),
+           posting_text = CASE WHEN posting_typed AND NOT ? THEN posting_text ELSE COALESCE(?, posting_text) END,
+           posting_typed = MAX(posting_typed, ?), live_status = ?, live_note = 'Open again',
+           live_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`,
         r.url,
+        r.location,
+        r.work_mode,
+        r.salary,
+        r.posted_at,
+        r.posting_typed ?? 0,
+        r.posting_text ?? null,
+        r.posting_typed ?? 0,
         r.live_status ?? null,
         twin.id,
       );
@@ -74,8 +86,10 @@ export function addJobs(rows: NewJob[], source: string): { ids: number[]; known:
       continue;
     }
     const res = run(
-      `INSERT INTO jobs(company, title, url, location, work_mode, salary, posted_at, source, posting_text, posting_typed, live_status, live_note, live_checked_at)
-       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END)`,
+      // A number is never used twice, so work still running for a deleted role can't end up on another one.
+      `INSERT INTO jobs(id, company, title, url, location, work_mode, salary, posted_at, source, posting_text, posting_typed, live_status, live_note, live_checked_at)
+       VALUES(1 + MAX(COALESCE((SELECT MAX(id) FROM jobs), 0), COALESCE((SELECT CAST(value AS INTEGER) FROM kv WHERE key = 'last_job'), 0)),
+         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END)`,
       r.company,
       r.title,
       r.url,

@@ -207,8 +207,8 @@ async function askBoard(link: string, wanted: string, sources: Settings['sources
   if (!p || !sources[p.system]) return null;
   const { status, json } = await (p.system === 'ashby' ? wholeBoard(p.api) : getJson(p.api));
   if (p.system === 'ashby') {
-    if (status !== 200) return null;
-    const job = (json.jobs ?? []).find((x: any) => x.id === p.id);
+    if (status !== 200 || !Array.isArray(json?.jobs)) return null;
+    const job = json.jobs.find((x: any) => x.id === p.id);
     if (!job) return { status: 'closed', reason: 'No longer on the company job board' };
     return open(
       job.title,
@@ -216,7 +216,7 @@ async function askBoard(link: string, wanted: string, sources: Settings['sources
     );
   }
   if (status === 404 || status === 410) return { status: 'closed', reason: 'No longer on the company job board' };
-  if (status !== 200) return null;
+  if (status !== 200 || !(json?.title ?? json?.text)) return null;
   const body =
     p.system === 'greenhouse'
       ? `${json.title}\n${json.location?.name ?? ''}\n\n${htmlToText(htmlToText(String(json.content ?? '')))}` // Greenhouse escapes its HTML once more.

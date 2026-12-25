@@ -11,7 +11,7 @@ import { detectBoard } from '../server/jobs/boards.ts';
 import { checkCompanies } from '../server/jobs/companies.ts';
 import { matches, yearsRequired } from '../server/jobs/fit.ts';
 import { judgePage, saveVerdict } from '../server/jobs/livecheck.ts';
-import { addJobs, jobById, updateJob } from '../server/jobs/tracker.ts';
+import { addJobs, deleteJob, jobById, updateJob } from '../server/jobs/tracker.ts';
 import { DEFAULTS, type Settings } from '../server/settings.ts';
 
 let settings: Settings;
@@ -80,6 +80,52 @@ test('a few broken lists do not keep the others from being read, on any day', as
     assert.deepEqual(read.slice(1), [22, 22], String(failure));
     if (failure !== 'timeout') assert.ok(!messages().some((m) => /internet connection/.test(m)));
   }
+});
+
+test('an error page marked as fine does not close saved jobs', async () => {
+  await checkCompanies(settings, { get: async () => lever({ title: 'Baker' }) });
+  for (const json of [{}, { error: 'oops' }, 'busy', null]) {
+    run('UPDATE companies SET last_checked_at = NULL');
+    assert.equal((await checkCompanies(settings, { get: async () => ({ status: 200, json }) })).failed, 1);
+    assert.equal(get('SELECT stage FROM jobs').stage, 'new', JSON.stringify(json));
+  }
+  await checkCompanies(settings, { get: async () => lever() });
+  assert.equal(get('SELECT stage FROM jobs').stage, 'closed', 'an empty list is an answer');
+});
+
+test('adding a closed role again keeps what is new, and what was there', () => {
+  const row = {
+    company: 'Q',
+    title: 'Baker',
+    url: null,
+    location: null,
+    work_mode: null,
+    salary: null,
+    posted_at: null,
+  };
+  const [id] = addJobs([{ ...row, url: 'https://q.example/1', posting_text: 'Old', posting_typed: 1 }], 'you').ids;
+  updateJob(id, { stage: 'closed' });
+  addJobs([{ ...row, posting_text: 'Found', url: 'https://q.example/2' }], 'search');
+  assert.equal(jobById(id)!.posting_text, 'Old', 'text you pasted is not replaced by a check');
+  assert.equal(jobById(id)!.url, 'https://q.example/2');
+  updateJob(id, { stage: 'closed' });
+  addJobs([{ ...row, location: 'Leeds', posting_text: 'New', posting_typed: 1 }], 'you');
+  const j = jobById(id)!;
+  assert.deepEqual([j.stage, j.posting_text, j.location, j.url], ['new', 'New', 'Leeds', 'https://q.example/2']);
+});
+
+test('the number of a deleted role is never used again', () => {
+  const add = (company: string) =>
+    addJobs(
+      [{ company, title: 'Baker', url: null, location: null, work_mode: null, salary: null, posted_at: null }],
+      'you',
+    ).ids[0];
+  const first = add('One');
+  deleteJob(first);
+  const second = add('Two');
+  assert.equal(second, first + 1);
+  run('DELETE FROM jobs');
+  assert.equal(add('Three'), second + 1);
 });
 
 test('a provider that only gives errors is left alone, and the connection is not blamed', async () => {
