@@ -80,6 +80,17 @@ test('a new résumé moves only a new job, and a failed one moves nothing', asyn
   run('DELETE FROM jobs WHERE id = ?', lastInsertRowid);
 });
 
+test('every employer in the demo has people of its own', async () => {
+  const { demoAnswer } = await import('../server/ai/demo.ts');
+  const at = async (company: string) =>
+    ((await demoAnswer({ kind: 'outreach', about: { job: { company, title: 'Analyst' } } } as any)) as any).people;
+  const names = [];
+  for (const c of 'ABCDEFGHA') names.push(...(await at(`${c} (demo)`)));
+  assert.equal(new Set(names.map((p) => p.name)).size, 8 * 3);
+  assert.equal((await at('Harborline Software (demo)'))[0].name, 'Maya Okafor', 'as in the video');
+  assert.ok(names.every((p) => !p.note.includes('(demo)') && p.note.length <= 300));
+});
+
 test('outreach drafts notes for up to three people and marks none as contacted', async () => {
   await findPeople(4);
   const people = all('SELECT * FROM contacts WHERE job_id = 4');

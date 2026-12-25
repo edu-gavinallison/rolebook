@@ -62,36 +62,65 @@ export async function demoAnswer(a: Ask): Promise<unknown> {
       missed: ['The posting asks for two references'],
     };
   }
-  const { company, title } = x.job;
-  const person = (name: string, role: string, why: string, ask: string) => ({
-    name,
-    title: role,
-    url: `https://example.com/people/${name.toLowerCase().replace(' ', '-')}`,
-    why,
-    note: `Hi ${name.split(' ')[0]}, I finished a psychology degree this year and I'm looking at the ${title} role at ${company}. ${ask}`,
-    subject: `Question about the ${title} role`,
-    email: `Hi ${name.split(' ')[0]},\n\nI finished a psychology degree this year, and I'm looking at the ${title} role at ${company}. ${ask}\n\nThanks for reading,\nAlex`,
-  });
-  return {
-    people: [
-      person(
-        'Maya Okafor',
-        'Customer Success Associate',
-        'Went to the same school and works in a similar role. Made up for the demo.',
-        'What surprised you most in your first year there?',
-      ),
-      person(
-        'Jordan Lindqvist',
-        'Senior Implementation Specialist',
-        'On the team the posting describes. Made up for the demo.',
-        'Which part of the job takes most of your week?',
-      ),
-      person(
-        'Priya Ramos',
-        'Recruiter',
-        'Hires for this group. Made up for the demo.',
-        'Is there anything you wish more applicants made clear?',
-      ),
+  return { people: demoPeople(x.job) };
+}
+
+/** Made-up people: someone who does the job, someone on the team and a recruiter. Each employer gets three of its own, and the first three are Harborline's, as in the video. */
+const PEOPLE = [
+  ['Maya Okafor', 'Jordan Lindqvist', 'Priya Ramos'],
+  ['Tomas Whitlock', 'Imani Castellane', 'Greta Osei'],
+  ['Lena Marchetti', 'Dev Halloran', 'Rosa Tynes'],
+  ['Caleb Nakashiro', 'Winnie Abara', 'Oscar Fenwright'],
+  ['Hana Brightwell', 'Mateo Kessling', 'Nadia Plum'],
+  ['Felix Adeyemi-Ross', 'Sunniva Pike', 'Arlo Benavente'],
+];
+const ASKS = [
+  [
+    'What surprised you most in your first year there?',
+    'Which part of the job takes most of your week?',
+    'Is there anything you wish more applicants made clear?',
+  ],
+  [
+    'What helped you most when you were new?',
+    'What does a good first month look like on your team?',
+    'Which part of the posting matters most to the team?',
+  ],
+  [
+    'What do you know now that you wish you had asked before you started?',
+    'What does your team still find hard?',
+    'Do you talk with people who are fresh out of college?',
+  ],
+];
+const met = new Map([['Harborline Software', 0]]);
+function demoPeople({ company, title }: { company: string; title: string }) {
+  const employer = company.replace(/ \(demo\)$/, '');
+  if (!met.has(employer)) met.set(employer, met.size);
+  const turn = met.get(employer)!;
+  const round = Math.floor(turn / PEOPLE.length);
+  // After everyone has had a turn, the same first names come back with other surnames.
+  const surnames = PEOPLE[(turn + round) % PEOPLE.length];
+  const names = PEOPLE[turn % PEOPLE.length].map((name, i) => `${name.split(' ')[0]} ${surnames[i].split(' ')[1]}`);
+  const asks = ASKS[turn % ASKS.length];
+  const trade = title.split(/\s*[(,–]/)[0];
+  const roles = [
+    [trade, 'Went to the same school and works in a similar role. Made up for the demo.'],
+    [
+      turn ? `Senior ${trade}` : 'Senior Implementation Specialist',
+      'On the team the posting describes. Made up for the demo.',
     ],
-  };
+    ['Recruiter', 'Hires for this group. Made up for the demo.'],
+  ];
+  return names.map((name, i) => {
+    const first = name.split(' ')[0];
+    const opening = `I finished a psychology degree this year and I'm looking at the ${title} role at ${employer}. ${asks[i]}`;
+    return {
+      name,
+      title: roles[i][0],
+      url: `https://example.com/people/${name.toLowerCase().replace(' ', '-')}`,
+      why: roles[i][1],
+      note: `Hi ${first}, ${opening}`,
+      subject: `Question about the ${title} role`,
+      email: `Hi ${first},\n\n${opening}\n\nThanks for reading,\nAlex`,
+    };
+  });
 }
