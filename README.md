@@ -200,7 +200,7 @@ I built Rolebook with Claude Code. I decided what it should do and what it must 
 anything for you. Claude Code wrote most of the code. I tried it, sent back what didn't work, and had it reviewed before
 and after publishing.
 
-Rolebook was built before it was published, so the first commit holds the whole first version.
+Rolebook was built before it was published, so the first commit holds most of the first version.
 
 ## License and credits
 
