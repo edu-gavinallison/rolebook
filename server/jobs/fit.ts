@@ -164,13 +164,23 @@ const US_CITIES =
     '|',
   );
 const ABROAD =
-  'edmonton|winnipeg|regina|saskatoon|saskatchewan|alberta|manitoba|nova scotia|halifax|honduras|guatemala|el salvador|nicaragua|ecuador|quito|bolivia|paraguay|venezuela|dominican republic|south america|central america|monterrey|tijuana|montevideo|rio de janeiro|curitiba|belo horizonte|recife|kaunas|riga|tallinn|darmstadt|cologne|frankfurt|dusseldorf|stuttgart|leipzig|lyon|marseille|toulouse|porto|malaga|turin|gdansk|wroclaw|poznan|brno|slovakia|bratislava|slovenia|ljubljana|zagreb|armenia|yerevan|tbilisi|kazakhstan|cyprus|malta|luxembourg|iceland|reykjavik|russia|moscow|cork|galway|belfast|glasgow|cardiff|nottingham|sheffield|liverpool|rotterdam|eindhoven|utrecht|antwerp|ghent|basel|lausanne|gothenburg|malmo|aarhus|bergen|lahore|karachi|islamabad|dhaka|colombo|kolkata|ahmedabad|jaipur|kochi|osaka|kyoto|guangzhou|busan|penang|makati|cebu|quezon city|taguig|cambodia|canberra|adelaide|wellington|christchurch|morocco|casablanca|tunisia|algeria|senegal|cameroon|zambia|zimbabwe|mauritius|beirut|kuwait|bahrain|oman|doha|jeddah|jerusalem|haifa|canada|toronto|vancouver|montreal|ottawa|calgary|ontario|british columbia|quebec|mexico|mexico city|guadalajara|brazil|brasil|sao paulo|argentina|buenos aires|colombia|bogota|medellin|chile|santiago|peru|lima|costa rica|uruguay|latam|latin america|united kingdom|uk|england|scotland|wales|london|manchester|edinburgh|bristol|leeds|ireland|dublin|france|paris|germany|berlin|munich|hamburg|spain|madrid|barcelona|portugal|lisbon|italy|milan|rome|netherlands|amsterdam|belgium|brussels|switzerland|zurich|geneva|austria|vienna|sweden|stockholm|norway|oslo|denmark|copenhagen|finland|helsinki|poland|warsaw|krakow|czech|czechia|prague|hungary|budapest|romania|bucharest|bulgaria|sofia|greece|athens|serbia|belgrade|croatia|ukraine|kyiv|estonia|lithuania|vilnius|latvia|turkey|istanbul|israel|tel aviv|uae|united arab emirates|dubai|abu dhabi|saudi arabia|riyadh|qatar|egypt|cairo|kenya|nairobi|nigeria|lagos|ghana|rwanda|uganda|tanzania|ethiopia|south africa|cape town|johannesburg|india|bangalore|bengaluru|mumbai|delhi|new delhi|gurgaon|gurugram|hyderabad|chennai|pune|noida|pakistan|bangladesh|sri lanka|nepal|china|shanghai|beijing|shenzhen|hong kong|taiwan|taipei|japan|tokyo|south korea|korea|seoul|singapore|malaysia|kuala lumpur|thailand|bangkok|vietnam|hanoi|ho chi minh|philippines|manila|indonesia|jakarta|australia|sydney|melbourne|brisbane|perth|new zealand|auckland|emea|apac|europe|eu|asia|africa'.split(
+  'edmonton|winnipeg|regina|saskatoon|saskatchewan|alberta|manitoba|nova scotia|halifax|honduras|guatemala|el salvador|nicaragua|ecuador|quito|bolivia|paraguay|venezuela|dominican republic|south america|central america|monterrey|tijuana|montevideo|rio de janeiro|curitiba|belo horizonte|recife|kaunas|riga|tallinn|darmstadt|cologne|frankfurt|dusseldorf|stuttgart|leipzig|lyon|marseille|toulouse|porto|malaga|turin|gdansk|wroclaw|poznan|brno|slovakia|bratislava|slovenia|ljubljana|zagreb|armenia|yerevan|tbilisi|kazakhstan|cyprus|malta|luxembourg|iceland|reykjavik|russia|moscow|cork|galway|belfast|glasgow|cardiff|nottingham|sheffield|liverpool|rotterdam|eindhoven|utrecht|antwerp|ghent|basel|lausanne|gothenburg|malmo|aarhus|bergen|lahore|karachi|islamabad|dhaka|colombo|kolkata|ahmedabad|jaipur|kochi|osaka|kyoto|guangzhou|busan|penang|makati|cebu|quezon city|taguig|cambodia|canberra|adelaide|wellington|christchurch|morocco|casablanca|tunisia|algeria|senegal|cameroon|zambia|zimbabwe|mauritius|beirut|kuwait|bahrain|oman|doha|jeddah|jerusalem|haifa|canada|toronto|vancouver|montreal|ottawa|calgary|ontario|british columbia|quebec|mexico|mexico city|guadalajara|brazil|brasil|sao paulo|argentina|buenos aires|colombia|bogota|medellin|chile|santiago|peru|lima|costa rica|uruguay|latam|latin america|united kingdom|uk|england|scotland|wales|london|manchester|edinburgh|bristol|leeds|ireland|dublin|france|paris|germany|berlin|munich|hamburg|spain|madrid|barcelona|portugal|lisbon|italy|milan|rome|netherlands|amsterdam|belgium|brussels|switzerland|zurich|geneva|austria|vienna|sweden|stockholm|norway|oslo|denmark|copenhagen|finland|helsinki|poland|warsaw|krakow|czech|czechia|prague|hungary|budapest|romania|bucharest|bulgaria|sofia|greece|athens|serbia|belgrade|croatia|ukraine|kyiv|estonia|lithuania|vilnius|latvia|turkey|istanbul|israel|tel aviv|uae|united arab emirates|dubai|abu dhabi|saudi arabia|riyadh|qatar|egypt|cairo|kenya|nairobi|nigeria|lagos|ghana|rwanda|uganda|tanzania|ethiopia|south africa|cape town|johannesburg|india|bangalore|bengaluru|mumbai|delhi|new delhi|gurgaon|gurugram|hyderabad|chennai|pune|noida|pakistan|bangladesh|sri lanka|nepal|china|shanghai|beijing|shenzhen|hong kong|taiwan|taipei|japan|tokyo|south korea|korea|seoul|singapore|malaysia|kuala lumpur|thailand|bangkok|vietnam|hanoi|ho chi minh|philippines|manila|indonesia|jakarta|australia|sydney|melbourne|brisbane|perth|new zealand|auckland|karnataka|maharashtra|tamil nadu|telangana|kerala|gujarat|haryana|uttar pradesh|coimbatore|thiruvananthapuram|trivandrum|indore|chandigarh|mohali|nagpur|mysore|mysuru|vadodara|surat|lucknow|visakhapatnam|bhubaneswar|secunderabad|emea|apac|europe|eu|asia|africa'.split(
     '|',
   );
 const USA = /\b(u\.?s\.?a?|united states|(?<!(latin|south|central) )america|nationwide|conus)\b/i;
 const REMOTE = /\b(remote|anywhere|distributed|work from home|wfh|telework)\b/gi;
 const NO_PLACE =
   /\b(hybrid|on-?site|in[ -]office|office|offices|hq|headquarters|multiple|various|locations?|any|flexible|field|based|full time|or|and|the|in|only|first|friendly|eligible)\b/gi;
+
+/** What is left when the words that say how, not where, are gone. "Bend, OR" and "Gary IN" keep their state: "or" and "in" are words, too. */
+const placeIn = (part: string) =>
+  part
+    .replace(REMOTE, ' ')
+    .replace(NO_PLACE, (word, _group, at: number, all: string) =>
+      /^(IN|OR)$/.test(word) && (/,\s*$/.test(all.slice(0, at)) || /^\s*($|[^\s\p{L}])/u.test(all.slice(at + 2)))
+        ? word
+        : ' ',
+    );
 
 /** Expand short names, so "NYC" and "New York" are one place. */
 const tidy = (s: string) =>
@@ -189,7 +199,9 @@ const states = (s: string) =>
     .filter(
       ([code, name]) => new RegExp(`(^|[,(\\s-])${code}(?=$|[\\s,;)/|-])`).test(s) || tidy(s).includes(` ${name} `),
     )
-    .map(([code]) => code);
+    .map(([code]) => code)
+    // "Bangalore, IN" is in India, not Indiana.
+    .filter((code) => code !== 'IN' || /\bindiana\b/i.test(s) || abroad(s).length === 0);
 /** State codes that are also the code of a country named in ABROAD, so "Berlin, DE" stays in Germany. */
 const ALSO_COUNTRIES = /^(AR|CA|CO|DE|ID|IL|IN|MA|MT|TN)$/;
 /** The American towns that are meant even so. */
@@ -228,7 +240,6 @@ export function wantedPlace(location: string | null, remote: boolean, wanted: st
   if (!wanted.length || (!location && !remote)) return true;
   const wantsRemote = wanted.some((w) => /\bremote\b/i.test(w));
   const wantsUsa = wanted.some((w) => !/\bremote\b/i.test(w) && USA.test(w) && !w.includes(','));
-  const placeIn = (part: string) => part.replace(REMOTE, ' ').replace(NO_PLACE, ' ');
   const parts = (location ?? '').split(/[;|\n•]|\s\/\s|\bor\b/);
   const named = parts.some((part) => plainText(placeIn(part)));
   return parts.some((part) => {
