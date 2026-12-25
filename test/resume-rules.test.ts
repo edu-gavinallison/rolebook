@@ -36,6 +36,52 @@ test('the same amount in the same words is fine', () => {
   assert.equal(problem('Answered 60+ requests a week', 'Answered 60 requests a week'), null);
 });
 
+test('currency, multiples and "over" count, on either side of the number', () => {
+  const before = 'Raised 40 for the local club during one long spring season with the whole team';
+  for (const amount of [
+    '40€',
+    '40 euros',
+    'EUR 40',
+    '40 dollars',
+    'over 40',
+    'under 40',
+    'over forty',
+    'more than 40',
+    '40 times',
+    '40-fold',
+    '40 pct',
+    '40 mil',
+    '40T',
+  ])
+    assert.match(
+      problem(before, `Raised ${amount} for the local club`) ?? 'allowed',
+      /number the original doesn't/,
+      amount,
+    );
+  for (const [was, now] of [
+    ['Saved $40 a week for the shop on the corner', 'Saved 40 dollars a week'],
+    ['Grew sales 40 times over for the small shop', 'Grew sales 40x'],
+    ['Reached 3 million readers in one single month', 'Reached 3M readers'],
+    ['Trained over 40 people for the front desk', 'Trained 40+ people'],
+    ['Trained over 40 people for the front desk', 'Trained 40 people'],
+    ['Trained 40 people in 2 years at the front desk', 'Trained 40 people over 2 years'],
+  ])
+    assert.equal(problem(was, now), null, now);
+});
+
+test('a number stays with what it counted', () => {
+  const before = 'Trained 6 volunteers on 14 tasks each week, and answered 40 calls within five days';
+  for (const after of ['Trained 14 volunteers on 6 tasks', 'Answered 40 calls within 5 hours', 'Trained 40 volunteers'])
+    assert.match(problem(before, after) ?? 'allowed', /counts something else/, after);
+  for (const after of [
+    'Covered 14 tasks with 6 volunteers',
+    'Trained 6 new volunteers on 14 weekly tasks',
+    'Trained 6 people, and answered 40 customer calls in 5 days',
+    'Taught six volunteers fourteen tasks',
+  ])
+    assert.equal(problem(before, after), null, after);
+});
+
 test('a ruled-out word is matched whole, in any case', () => {
   assert.equal(problem('Maintained the daily records', 'Maintained daily records', ['AI']), null);
   assert.match(problem('Used a chat tool for the daily records', 'Used an ai tool for records', ['AI'])!, /rule out/);

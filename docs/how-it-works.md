@@ -29,7 +29,7 @@ the old level get another look.
 
 1. The posting is checked again. If it has closed, nothing is made.
 2. One AI call suggests new wording for some lines, by line ID.
-3. Code refuses a line that is longer than the original, adds or changes a number, adds a link, uses a word you ruled out, or changes a skills list
+3. Code refuses a line that is longer than the original, has an amount the original doesn't, puts a number with something else, adds a link, uses a word you ruled out, or changes a skills list
    beyond its order. Amounts in words, such as "sixteen" or "a quarter", count as numbers.
 4. A separate AI call compares every remaining line with its original.
 5. Lines that failed go back once, with the reason, and are reviewed again.
