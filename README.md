@@ -160,7 +160,8 @@ search and finding people, may use Claude's web search. The others have no tools
 - AI steps send text to Claude. Tailoring sends your résumé without your name and contact details, and your "About you" notes.
   Finding people sends your name, school and those notes. The web search sends what you want: titles, level, places,
   industries, what to avoid and your search notes.
-- The app answers only on your own computer unless you change that. Anyone who uses the same account on that computer can open it.
+- The app answers only on your own computer unless you change that. Anyone who uses that computer while
+  Rolebook is running can open it, unless you set a [sign-in token](docs/configuration.md#opening-rolebook-to-other-devices).
 
 [Privacy](docs/privacy.md) lists exactly what each step sends.
 
