@@ -61,7 +61,7 @@ export const getJson: GetJson = async (url) => {
   try {
     return { status: 200, json: JSON.parse(r.body) };
   } catch {
-    throw new Error("the board's answer couldn't be read");
+    throw new BadAnswer("the board's answer couldn't be read");
   }
 };
 
@@ -69,6 +69,9 @@ const place = (...parts: unknown[]) => text(parts.filter(Boolean).join(', '));
 
 /** The provider answered, and there is no such list. Anything else that goes wrong may work next time. */
 export class NoSuchBoard extends Error {}
+
+/** The provider was reached, but this list gave an error. That says something about the list, not about your connection. */
+export class BadAnswer extends Error {}
 
 /** The provider said "too many requests". Rolebook then leaves that provider alone until the next run. */
 export class SlowDown extends Error {}
@@ -103,7 +106,7 @@ export async function readBoard(system: System, board: string, get: GetJson = ge
     const r = await get(url);
     if (r.status === 404) throw new NoSuchBoard('board not found; check the careers link');
     if (r.status === 429) throw new SlowDown();
-    if (r.status !== 200) throw new Error(`the board answered HTTP ${r.status}`);
+    if (r.status !== 200) throw new BadAnswer(`the board answered HTTP ${r.status}`);
     return r.json;
   };
   const rows: {

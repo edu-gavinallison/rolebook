@@ -7,7 +7,17 @@ import path from 'node:path';
 import { config, ROOT } from '../config.ts';
 import { all, db, get, kv, run, log } from '../db.ts';
 import type { Settings } from '../settings.ts';
-import { detectBoard, getJson, NoSuchBoard, PACE, readBoard, SlowDown, type GetJson, type System } from './boards.ts';
+import {
+  BadAnswer,
+  detectBoard,
+  getJson,
+  NoSuchBoard,
+  PACE,
+  readBoard,
+  SlowDown,
+  type GetJson,
+  type System,
+} from './boards.ts';
 import { levelProblem, matches } from './fit.ts';
 import { plainText, plainUrl, webUrl } from './format.ts';
 import { htmlToText, inParallel } from './livecheck.ts';
@@ -138,6 +148,9 @@ const JUST_READ = 6 * 3_600_000;
 
 /** After this many lists in a row that couldn't be reached, the connection is the problem, not the lists. */
 const MOST_UNREACHED = 5;
+/** After this many errors in a row, before a single list could be read, the provider has a problem. */
+const MOST_ERRORS = 20;
+const UNREAD = "Couldn't read it: ";
 
 /**
  * What you're looking for decides what counts as "nothing new here". When it changes, every list is read again, and
@@ -171,7 +184,9 @@ export async function checkCompanies(
 
   noticeChanges(settings);
   const readable = all<Company>(
-    'SELECT * FROM companies WHERE board IS NOT NULL AND hidden = 0 ORDER BY last_checked_at',
+    // Lists that failed last time go last, so a few broken ones can't keep the others from being read.
+    'SELECT * FROM companies WHERE board IS NOT NULL AND hidden = 0 ORDER BY COALESCE(last_result LIKE ?, 0), last_checked_at',
+    `${UNREAD}%`,
   ).filter((c) => c.system && sources[c.system]);
   const due = opts.everyone
     ? readable.filter((c) => !c.last_checked_at || now.getTime() - time(c.last_checked_at) > JUST_READ)
@@ -248,6 +263,9 @@ export async function checkCompanies(
   // and the lists it still had waiting come first next time.
   const stopped = new Set<System>();
   const unreached: Partial<Record<System, number>> = {};
+  /** Errors in a row from a provider that hasn't answered properly yet. Null once it has. */
+  const errors: Partial<Record<System, number | null>> = {};
+  const troubled = new Set<System>();
   let offline = false;
   await Promise.all(
     (Object.keys(PACE) as System[]).map((system) => {
@@ -260,6 +278,7 @@ export async function checkCompanies(
           try {
             await readOne(c, pause);
             unreached[system] = 0;
+            errors[system] = null;
           } catch (e) {
             if (e instanceof SlowDown) return void stopped.add(system);
             failed++;
@@ -267,10 +286,16 @@ export async function checkCompanies(
             run(
               'UPDATE companies SET last_checked_at = COALESCE(?, last_checked_at), last_result = ? WHERE id = ?',
               e instanceof NoSuchBoard ? now.toISOString() : null,
-              `Couldn't read it: ${(e as Error).message}`.slice(0, 200),
+              `${UNREAD}${(e as Error).message}`.slice(0, 200),
               c.id,
             );
-            unreached[system] = e instanceof NoSuchBoard ? 0 : (unreached[system] ?? 0) + 1;
+            const answered = e instanceof NoSuchBoard || e instanceof BadAnswer;
+            unreached[system] = answered ? 0 : (unreached[system] ?? 0) + 1;
+            if (e instanceof BadAnswer && errors[system] !== null) errors[system] = (errors[system] ?? 0) + 1;
+            if ((errors[system] ?? 0) >= MOST_ERRORS) {
+              troubled.add(system);
+              stopped.add(system);
+            }
             if (unreached[system]! >= MOST_UNREACHED) {
               offline = true;
               stopped.add(system);
@@ -292,6 +317,12 @@ export async function checkCompanies(
     log(
       'search',
       "Couldn't reach the company job boards. Check your internet connection. They'll be tried again",
+      'warn',
+    );
+  else if (troubled.size)
+    log(
+      'search',
+      `${[...troubled].map((s) => s[0].toUpperCase() + s.slice(1)).join(' and ')} only gave errors, so the rest of its job lists will be read next time`,
       'warn',
     );
   else if (stopped.size)

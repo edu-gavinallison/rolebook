@@ -59,6 +59,41 @@ test('a list that does not exist is not asked for again every day', async () => 
   assert.ok(checked());
 });
 
+test('a few broken lists do not keep the others from being read, on any day', async () => {
+  settings.companies = Array.from({ length: 30 }, (_, i) => ({
+    name: `Acme ${i}`,
+    careersUrl: `https://jobs.lever.co/acme${i}`,
+  }));
+  const broken = (url: string) => Number(url.match(/acme(\d+)/)![1]) < 8;
+  for (const failure of [403, 500, 'timeout']) {
+    run('DELETE FROM companies');
+    run('DELETE FROM events');
+    const board = async (url: string) => {
+      if (!broken(url)) return lever({ title: 'Baker' });
+      if (failure === 'timeout') throw new Error('timed out');
+      return { status: failure as number, json: null };
+    };
+    // The first day may stop early. After that the broken ones wait at the end of the line.
+    const read = [];
+    for (let day = 0; day < 3; day++)
+      read.push((await checkCompanies(settings, { get: board, now: new Date(Date.now() + day * 86_400_000) })).read);
+    assert.deepEqual(read.slice(1), [22, 22], String(failure));
+    if (failure !== 'timeout') assert.ok(!messages().some((m) => /internet connection/.test(m)));
+  }
+});
+
+test('a provider that only gives errors is left alone, and the connection is not blamed', async () => {
+  settings.companies = Array.from({ length: 60 }, (_, i) => ({
+    name: `Acme ${i}`,
+    careersUrl: `https://jobs.lever.co/acme${i}`,
+  }));
+  let asked = 0;
+  await checkCompanies(settings, { get: async () => ({ status: (asked++, 503), json: null }) });
+  assert.equal(asked, 20);
+  assert.ok(messages().some((m) => /Lever only gave errors/.test(m)));
+  assert.ok(!messages().some((m) => /internet connection/.test(m)));
+});
+
 test('new job titles are looked for straight away', async () => {
   const board = async () => lever({ title: 'Baker' }, { title: 'Gardener' });
   assert.equal((await checkCompanies(settings, { get: board })).added, 1);
