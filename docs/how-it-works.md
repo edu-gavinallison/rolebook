@@ -67,11 +67,11 @@ A file you drop in is read in a thread of its own, with a time and memory limit,
 | `server/autopilot.ts`, `spending.ts` | What happens by itself after each check, and when it stops |
 | `server/jobs/` | Company check, web search, level and place rules (`fit.ts`), ranking, live check, board |
 | `companies.json` | The employers that come with Rolebook |
-| `server/resume/` | Reading PDF and Word files, sorting them into `resume.md`, tailoring and review, Word and print files |
+| `server/resume/` | Reading PDF and Word files, sorting them into `resume.md`, tailoring and review, the number rules (`numbers.ts`), Word and print files |
 | `server/settings-edit.ts` | Changing one setting without touching the rest of the file |
 | `server/outreach.ts` | People and drafted messages |
 | `server/demo-*.ts` | Made-up data for the demo |
 | `prompts/` | The AI's instructions |
 | `profile.example/` | The made-up profile that setup copies |
-| `web/` | The app: plain HTML, CSS and JavaScript. One file for each screen in `web/screens/`, and what they share beside it |
+| `web/` | The app: plain HTML, CSS and JavaScript. One file for each screen in `web/screens/`, and what they share beside it. The parts of a big screen have files of their own that start with its name, such as `setup-resume.js` |
 | `test/` | Tests. They use temporary folders, never call Claude and can't reach the internet. `screens.test.ts` opens every screen |
