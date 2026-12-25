@@ -207,7 +207,10 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
         String(body.posting_text ?? '')
           .trim()
           .slice(0, 60_000) || null;
-      const { ids } = addJobs([{ ...row, url: body.url ? row.url : null, posting_text: posting }], 'you');
+      const { ids } = addJobs(
+        [{ ...row, url: body.url ? row.url : null, posting_text: posting, posting_typed: posting ? 1 : 0 }],
+        'you',
+      );
       if (!ids.length) throw new HttpError(409, 'That role is already on your board.');
       return ok({ id: ids[0] });
     }

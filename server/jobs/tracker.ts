@@ -46,6 +46,7 @@ export const listJobs = () =>
 export type NewJob = Omit<JobRow, 'url'> & {
   url: string | null;
   posting_text?: string | null;
+  posting_typed?: number;
   live_status?: string | null;
   live_note?: string | null;
 };
@@ -73,8 +74,8 @@ export function addJobs(rows: NewJob[], source: string): { ids: number[]; known:
       continue;
     }
     const res = run(
-      `INSERT INTO jobs(company, title, url, location, work_mode, salary, posted_at, source, posting_text, live_status, live_note, live_checked_at)
-       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END)`,
+      `INSERT INTO jobs(company, title, url, location, work_mode, salary, posted_at, source, posting_text, posting_typed, live_status, live_note, live_checked_at)
+       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END)`,
       r.company,
       r.title,
       r.url,
@@ -84,6 +85,7 @@ export function addJobs(rows: NewJob[], source: string): { ids: number[]; known:
       r.posted_at,
       source,
       r.posting_text ?? null,
+      r.posting_typed ?? 0,
       r.live_status ?? null,
       r.live_note ?? null,
       r.live_status ?? null,
@@ -113,19 +115,20 @@ const EDITABLE = [
 export function updateJob(id: number, body: Record<string, unknown>) {
   const job = jobById(id);
   if (!job) throw new Error("That role isn't on the board any more.");
-  const set: [string, string | null][] = [];
+  const set: [string, string | number | null][] = [];
   for (const key of EDITABLE) {
     if (!(key in body)) continue;
-    const value =
-      String(body[key] ?? '')
-        .trim()
-        .slice(0, key === 'posting_text' ? 60_000 : 4000) || null;
+    const value = String(body[key] ?? '').trim() || null;
+    const most = key === 'posting_text' ? 60_000 : key === 'notes' ? 20_000 : 4000;
+    if (value && value.length > most)
+      throw new Error(`That is too long to save. The most is ${most.toLocaleString('en-US')} characters.`);
     if (key === 'stage' && !STAGES.includes(value as Stage)) throw new Error("That isn't a stage on the board.");
     if ((key === 'company' || key === 'title') && !value) throw new Error('A role needs a company and a title.');
     if (key === 'url' && value && !webUrl(value)) throw new Error('The link must start with http:// or https://.');
     if ((key === 'next_date' || key === 'applied_on') && value && !/^\d{4}-\d{2}-\d{2}$/.test(value))
       throw new Error('Dates look like 2027-01-31.');
     set.push([key, value]);
+    if (key === 'posting_text') set.push(['posting_typed', value ? 1 : 0]);
   }
   // Only you can mark a role as applied; Rolebook has no way to apply for you.
   if (body.stage === 'applied' && !job.applied_on && !('applied_on' in body))
@@ -141,15 +144,21 @@ export function updateJob(id: number, body: Record<string, unknown>) {
 }
 
 /** Remember an opening that was left out, so it isn't read, paid for or offered again. */
-export const skip = (job: { company: string; title: string; url: string | null }, reason: string) =>
+export type SkipKind = 'level' | 'rank' | 'repeat' | 'you' | 'other';
+export const skip = (
+  job: { company: string; title: string; url: string | null },
+  reason: string,
+  kind: SkipKind = 'other',
+) =>
   void (
     job.url &&
     run(
-      'INSERT INTO skipped(url, company, title, reason) VALUES(?, ?, ?, ?) ON CONFLICT(url) DO UPDATE SET reason = excluded.reason',
+      'INSERT INTO skipped(url, company, title, reason, kind) VALUES(?, ?, ?, ?, ?) ON CONFLICT(url) DO UPDATE SET reason = excluded.reason, kind = excluded.kind',
       plainUrl(job.url),
       job.company,
       job.title,
       reason.slice(0, 500),
+      kind,
     )
   );
 export const wasSkipped = (url: string | null) =>
@@ -157,7 +166,7 @@ export const wasSkipped = (url: string | null) =>
 
 export function deleteJob(id: number) {
   const job = jobById(id);
-  if (job && job.source !== 'you') skip(job, 'You deleted it');
+  if (job && job.source !== 'you') skip(job, 'You deleted it', 'you');
   run('DELETE FROM jobs WHERE id = ?', id);
 }
 

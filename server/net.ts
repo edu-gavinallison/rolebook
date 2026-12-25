@@ -133,11 +133,24 @@ function requestOnce(
 /** Fetch a page or API answer. Throws when the address isn't allowed or can't be reached. */
 export async function fetchText(
   link: string,
-  opts: { accept?: string; timeoutMs?: number; maxBytes?: number } = {},
+  opts: {
+    accept?: string;
+    timeoutMs?: number;
+    maxBytes?: number;
+    /** Check each site's robots.txt first, including any site the link sends on to. */
+    askFirst?: boolean;
+  } = {},
 ): Promise<Page> {
   if (config.demo) throw new Error('The demo never uses the network.');
   let url = checkUrl(link);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (opts.askFirst) {
+      const answer = await robotsAnswer(url.href);
+      if (answer !== 'yes')
+        throw new Error(
+          answer === 'no' ? 'the site asks programs not to read this page' : "the site can't be reached right now",
+        );
+    }
     const res = await requestOnce(
       url,
       opts.accept ?? 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
@@ -194,11 +207,15 @@ export function robotsAllows(robots: string, pathname: string): boolean {
 
 const robotsCache = new Map<string, { at: number; text: string | null }>();
 
+/** An answer is kept for a day. "Couldn't ask" is only kept for ten minutes, because it says nothing about the site. */
+const KEEP_MS = 24 * 3_600_000;
+const KEEP_FAILURE_MS = 10 * 60_000;
+
 /** Ask the site's robots.txt before reading one of its pages. No file means yes; a server error means not now. */
-export async function mayRead(link: string): Promise<boolean> {
+export async function robotsAnswer(link: string): Promise<'yes' | 'no' | 'not now'> {
   const url = checkUrl(link);
   let entry = robotsCache.get(url.origin);
-  if (!entry || Date.now() - entry.at > 24 * 3_600_000) {
+  if (!entry || Date.now() - entry.at > (entry.text === null ? KEEP_FAILURE_MS : KEEP_MS)) {
     let text: string | null = null;
     try {
       const r = await fetchText(`${url.origin}/robots.txt`, {
@@ -213,5 +230,6 @@ export async function mayRead(link: string): Promise<boolean> {
     entry = { at: Date.now(), text };
     robotsCache.set(url.origin, entry);
   }
-  return entry.text !== null && robotsAllows(entry.text, url.pathname + url.search);
+  if (entry.text === null) return 'not now';
+  return robotsAllows(entry.text, url.pathname + url.search) ? 'yes' : 'no';
 }

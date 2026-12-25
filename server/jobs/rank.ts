@@ -39,7 +39,7 @@ export async function rankNew(
   progress: (step: string) => void = () => {},
 ): Promise<{ kept: number; dropped: number }> {
   const jobs = all<Job>(
-    `SELECT * FROM jobs WHERE stage = 'new' AND score IS NULL AND source != 'you' AND COALESCE(live_status, '') != 'closed' ORDER BY posted_at DESC, id DESC LIMIT ?`,
+    `SELECT * FROM jobs WHERE stage = 'new' AND score IS NULL AND COALESCE(live_status, '') != 'closed' ORDER BY posted_at DESC, id DESC LIMIT ?`,
     MOST_PER_RUN,
   );
   if (!jobs.length) return { kept: 0, dropped: 0 };
@@ -69,12 +69,14 @@ export async function rankNew(
       });
       for (const r of Array.isArray(answer.roles) ? answer.roles : []) {
         const job = batch[r?.i];
-        const score = Math.round(Number(r?.score));
-        if (!job || !(score >= 0 && score <= 100)) continue; // An opening the answer skipped stays unranked, and is tried again.
+        // Only a real number counts. An opening with a blank score, or none, stays unranked and is tried again.
+        const score = typeof r?.score === 'number' ? Math.round(r.score) : NaN;
+        if (!job || !(score >= 0 && score <= 100)) continue;
         const fit = text(r.fit, 500);
-        if (score < 40) {
+        // One you added yourself stays, whatever its score.
+        if (score < 40 && job.source !== 'you') {
           dropped++;
-          skip(job, fit ?? "It doesn't fit what you asked for");
+          skip(job, fit ?? "It doesn't fit what you asked for", 'rank');
           run('DELETE FROM jobs WHERE id = ?', job.id);
         } else {
           kept++;

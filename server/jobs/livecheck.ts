@@ -5,7 +5,7 @@
 import { config } from '../config.ts';
 import { demoPosting } from '../demo-posting.ts';
 import { all, run, log } from '../db.ts';
-import { fetchText, mayRead } from '../net.ts';
+import { fetchText } from '../net.ts';
 import type { Settings } from '../settings.ts';
 import { detectBoard, getJson, postingApi } from './boards.ts';
 import { plainText, plainUrl } from './format.ts';
@@ -20,7 +20,7 @@ export interface Verdict {
 
 const MAX_TEXT = 30_000;
 const CLOSED_TEXT =
-  /no longer (accepting|available|open|active|being accepted|posted)|(position|job|role|opening|vacancy) (has been|is|was) (filled|closed|removed|expired|cancell?ed)|not (currently )?accepting (new )?applications|applications? (are|is) (now )?closed|(job|position) not found|(page|job) you (are|were|'re) looking for (doesn't|does not|no longer|can't|cannot|could not|couldn't)/i;
+  /no longer (accepting(?! (paper|mailed|faxed|emailed|walk-in|in-person)\b)|available|open|active|being accepted|posted)|(position|job|role|opening|vacancy) (has been|is|was) (filled|closed|removed|expired|cancell?ed)|not (currently )?accepting (new )?applications|applications? (are|is) (now )?closed|(job|position) not found|(page|job) you (are|were|'re) looking for (doesn't|does not|no longer|can't|cannot|could not|couldn't)/i;
 /** "Open until the position is filled" is a live posting, not a closed one. */
 const UNTIL_FILLED =
   /\b(until|once|when|before|unless)\s+(the|this|a)?\s*(position|role|job|opening|vacancy)\s+(is|has been)\s+(filled|closed)/gi;
@@ -167,8 +167,10 @@ export function judgePage(
   if (movedToList(p.requested, p.final))
     return { status: 'closed', reason: 'The link now opens a general careers page' };
   const posting = embeddedPosting(p.html);
-  const until = new Date(posting?.validThrough ?? NaN);
-  if (until < now) return { status: 'closed', reason: `The posting expired on ${until.toISOString().slice(0, 10)}` };
+  // A date without a time means the whole day, wherever the employer is, so it isn't over until the next day is.
+  const last = String(posting?.validThrough ?? '');
+  const until = new Date(Date.parse(last) + (/^\d{4}-\d{2}-\d{2}$/.test(last) ? 36 * 3_600_000 : 0));
+  if (until < now) return { status: 'closed', reason: `The posting expired on ${last.slice(0, 10)}` };
   const page = htmlToText(p.html);
   const closed = page.replace(UNTIL_FILLED, ' ').match(CLOSED_TEXT);
   if (closed) return { status: 'closed', reason: `The page says "${closed[0]}"` };
@@ -238,8 +240,7 @@ export async function checkPosting(link: string, title: string, sources: Setting
     if (isJobList(link)) return { status: 'unverified', reason: 'This link opens a list of jobs, not one posting' };
     const fromBoard = await askBoard(link, title, sources).catch(() => null);
     if (fromBoard) return fromBoard;
-    if (!(await mayRead(link))) return { status: 'unverified', reason: 'The site asks programs not to read this page' };
-    const page = await fetchText(link);
+    const page = await fetchText(link, { askFirst: true });
     return judgePage({ requested: link, final: page.url, status: page.status, html: page.body, title });
   } catch (e) {
     return { status: 'unverified', reason: `Couldn't open the page: ${(e as Error).message}`.slice(0, 200) };
@@ -258,10 +259,10 @@ export async function inParallel<T, R>(items: T[], width: number, fn: (item: T) 
   return out;
 }
 
-/** Record a verdict. A role you haven't acted on leaves the board when its posting closes; others only get the note. */
+/** Record a verdict. Text you pasted in is never replaced. A role you haven't acted on leaves the board when its posting closes; others only get the note. */
 export function saveVerdict(id: number, v: Verdict) {
   run(
-    `UPDATE jobs SET live_status = ?, live_note = ?, live_checked_at = datetime('now'), posting_text = COALESCE(?, posting_text),
+    `UPDATE jobs SET live_status = ?, live_note = ?, live_checked_at = datetime('now'), posting_text = CASE WHEN posting_typed THEN posting_text ELSE COALESCE(?, posting_text) END,
        stage = CASE WHEN ? = 'closed' AND stage = 'new' THEN 'closed' ELSE stage END, updated_at = datetime('now') WHERE id = ?`,
     v.status,
     v.reason,

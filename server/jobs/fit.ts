@@ -44,10 +44,15 @@ const YEARS = new RegExp(
   'gi',
 );
 
+/** A wish about a degree or a skill, such as "MBA preferred", says nothing about the years beside it. */
+const OTHER_WISH =
+  /(?:^|[,;(]|\band\b)\s*(?:an? )?(?:mba|cpa|ph\.?d|(?:master|bachelor)'?s?|(?:advanced |graduate )?degree|certifi\w+|licen[cs]e|spanish|french|german|bilingual)\b(?:(?!\byears?\b)[^,;()]){0,80}\b(?:prefer\w*|a plus|nice to have|a bonus|desired|ideal)\b/gi;
+
 /** The fewest years of experience a posting insists on. 0 when it doesn't say. Wishes ("preferred", "a plus") don't count. */
 export function yearsRequired(posting: string): number {
   let most = 0;
-  for (const line of posting.split(/\n|(?<=[.;!?])\s+/)) {
+  for (const whole of posting.split(/\n|(?<=[.;!?])\s+/)) {
+    const line = whole.replace(OTHER_WISH, ' ');
     if (line.length > 600 || !/experience|background|track record|work(ed|ing)|in a |as an? /i.test(line)) continue;
     if (
       /prefer|nice to have|bonus|a plus\b|ideal|desired|not required|\b(we have|we've|we bring|our (company|team|firm|founders)|founded|combined|collective|for (over|more than|the (last|past)))\b[^.]{0,60}years/i.test(
@@ -162,7 +167,7 @@ const ABROAD =
   'edmonton|winnipeg|regina|saskatoon|saskatchewan|alberta|manitoba|nova scotia|halifax|honduras|guatemala|el salvador|nicaragua|ecuador|quito|bolivia|paraguay|venezuela|dominican republic|south america|central america|monterrey|tijuana|montevideo|rio de janeiro|curitiba|belo horizonte|recife|kaunas|riga|tallinn|darmstadt|cologne|frankfurt|dusseldorf|stuttgart|leipzig|lyon|marseille|toulouse|porto|malaga|turin|gdansk|wroclaw|poznan|brno|slovakia|bratislava|slovenia|ljubljana|zagreb|armenia|yerevan|tbilisi|kazakhstan|cyprus|malta|luxembourg|iceland|reykjavik|russia|moscow|cork|galway|belfast|glasgow|cardiff|nottingham|sheffield|liverpool|rotterdam|eindhoven|utrecht|antwerp|ghent|basel|lausanne|gothenburg|malmo|aarhus|bergen|lahore|karachi|islamabad|dhaka|colombo|kolkata|ahmedabad|jaipur|kochi|osaka|kyoto|guangzhou|busan|penang|makati|cebu|quezon city|taguig|cambodia|canberra|adelaide|wellington|christchurch|morocco|casablanca|tunisia|algeria|senegal|cameroon|zambia|zimbabwe|mauritius|beirut|kuwait|bahrain|oman|doha|jeddah|jerusalem|haifa|canada|toronto|vancouver|montreal|ottawa|calgary|ontario|british columbia|quebec|mexico|mexico city|guadalajara|brazil|brasil|sao paulo|argentina|buenos aires|colombia|bogota|medellin|chile|santiago|peru|lima|costa rica|uruguay|latam|latin america|united kingdom|uk|england|scotland|wales|london|manchester|edinburgh|bristol|leeds|ireland|dublin|france|paris|germany|berlin|munich|hamburg|spain|madrid|barcelona|portugal|lisbon|italy|milan|rome|netherlands|amsterdam|belgium|brussels|switzerland|zurich|geneva|austria|vienna|sweden|stockholm|norway|oslo|denmark|copenhagen|finland|helsinki|poland|warsaw|krakow|czech|czechia|prague|hungary|budapest|romania|bucharest|bulgaria|sofia|greece|athens|serbia|belgrade|croatia|ukraine|kyiv|estonia|lithuania|vilnius|latvia|turkey|istanbul|israel|tel aviv|uae|united arab emirates|dubai|abu dhabi|saudi arabia|riyadh|qatar|egypt|cairo|kenya|nairobi|nigeria|lagos|ghana|rwanda|uganda|tanzania|ethiopia|south africa|cape town|johannesburg|india|bangalore|bengaluru|mumbai|delhi|new delhi|gurgaon|gurugram|hyderabad|chennai|pune|noida|pakistan|bangladesh|sri lanka|nepal|china|shanghai|beijing|shenzhen|hong kong|taiwan|taipei|japan|tokyo|south korea|korea|seoul|singapore|malaysia|kuala lumpur|thailand|bangkok|vietnam|hanoi|ho chi minh|philippines|manila|indonesia|jakarta|australia|sydney|melbourne|brisbane|perth|new zealand|auckland|emea|apac|europe|eu|asia|africa'.split(
     '|',
   );
-const USA = /\b(u\.?s\.?a?|united states|america|nationwide|conus)\b/i;
+const USA = /\b(u\.?s\.?a?|united states|(?<!(latin|south|central) )america|nationwide|conus)\b/i;
 const REMOTE = /\b(remote|anywhere|distributed|work from home|wfh|telework)\b/gi;
 const NO_PLACE =
   /\b(hybrid|on-?site|in[ -]office|office|offices|hq|headquarters|multiple|various|locations?|any|flexible|field|based|full time|or|and|the|in|only|first|friendly|eligible)\b/gi;
@@ -185,9 +190,27 @@ const states = (s: string) =>
       ([code, name]) => new RegExp(`(^|[,(\\s-])${code}(?=$|[\\s,;)/|-])`).test(s) || tidy(s).includes(` ${name} `),
     )
     .map(([code]) => code);
+/** State codes that are also the code of a country named in ABROAD, so "Berlin, DE" stays in Germany. */
+const ALSO_COUNTRIES = /^(AR|CA|CO|DE|ID|IL|IN|MA|MT|TN)$/;
+/** The American towns that are meant even so. */
+const AMERICAN_TWINS =
+  /^(dublin CA|moscow ID|geneva IL|peru IL|warsaw IN|athens TN|bristol TN|milan TN|paris (AR|TN))$/;
+const AFTER_CITY = new RegExp(
+  `^[\\s,(]+(?:(${Object.keys(STATES).join('|')})\\b|(${Object.values(STATES).join('|')})\\b)`,
+);
+/** Is this the American town of that name, such as Dublin, OH? The state has to come right after it. */
+function americanTown(s: string, city: string): boolean {
+  const at = s.toLowerCase().indexOf(city);
+  if (at < 0) return false;
+  const rest = s.slice(at + city.length);
+  const code = rest.match(AFTER_CITY)?.[1];
+  if (code) return !ALSO_COUNTRIES.test(code) || AMERICAN_TWINS.test(`${city} ${code}`);
+  return Boolean(rest.toLowerCase().match(AFTER_CITY)?.[2]);
+}
+/** The places in a text that are outside the United States. */
 const abroad = (s: string) => {
   const t = tidy(s).replace(/ new mexico /g, ' ');
-  return ABROAD.filter((p) => t.includes(` ${p} `));
+  return ABROAD.filter((p) => t.includes(` ${p} `) && !americanTown(s, p));
 };
 const isCanada = (s: string) => /,\s*(ON|BC|QC|AB|MB|SK|NS|NB)\b/.test(s);
 const inUsa = (s: string) =>

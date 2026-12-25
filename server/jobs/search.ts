@@ -113,7 +113,7 @@ export async function runSearch(progress: (step: string) => void = () => {}) {
   const open = checked.filter((c) => c.verdict.status !== 'closed');
   const suited = open.filter(({ row, verdict }) => {
     const problem = levelProblem(row.title, verdict.text ?? null, settings.filter, search.roles);
-    if (problem) skip(row, problem);
+    if (problem) skip(row, problem, 'level');
     return !problem;
   });
   const { ids } = addJobs(

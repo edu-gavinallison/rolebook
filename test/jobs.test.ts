@@ -90,6 +90,7 @@ test('each board is read into the same shape', async () => {
       answer({
         jobs: [
           {
+            id: 5,
             title: 'Analyst',
             absolute_url: 'https://a.example/1',
             location: { name: 'Leeds' },
@@ -106,6 +107,7 @@ test('each board is read into the same shape', async () => {
         location: 'Leeds',
         posted_at: '2027-01-02',
         remote: false,
+        textApi: 'https://boards-api.greenhouse.io/v1/boards/a/jobs/5',
         text: null,
       },
     ],
@@ -278,6 +280,7 @@ test('postings that ask for more experience are left out, and not read twice', a
         ? { title: 'Buyer', content: text[Number(id)] }
         : {
             jobs: [0, 1].map((i) => ({
+              id: i,
               title: 'Buyer',
               absolute_url: `https://job-boards.greenhouse.io/level/jobs/${i}`,
               location: { name: `Town ${i}` },

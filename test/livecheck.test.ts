@@ -177,6 +177,7 @@ before(async () => {
   server = http.createServer((req, res) => {
     if (req.url === '/robots.txt') return res.end(robots);
     if (req.url === '/moved') return res.writeHead(302, { location: '/careers' }).end();
+    if (req.url === '/to-hidden') return res.writeHead(302, { location: '/hidden/2' }).end();
     if (req.url === '/loop') return res.writeHead(302, { location: '/loop' }).end();
     if (req.url === '/inside') return res.writeHead(302, { location: 'file:///etc/passwd' }).end();
     if (req.url === '/huge') return res.end('x'.repeat(4 * 1024 * 1024));
@@ -199,6 +200,7 @@ test('postings are checked over a real connection', async () => {
     assert.equal(await check('/jobs/9'), 'closed');
     assert.equal(await check('/moved'), 'closed');
     assert.equal(await check('/hidden/1'), 'unverified');
+    assert.equal(await check('/to-hidden'), 'unverified', 'the rules count after a redirect too');
     await assert.rejects(fetchText(`${base}/loop`), /redirects too many/);
     await assert.rejects(fetchText(`${base}/inside`), /Only http/);
     await assert.rejects(fetchText(`${base}/huge`), /too large/);

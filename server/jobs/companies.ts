@@ -7,7 +7,7 @@ import path from 'node:path';
 import { config, ROOT } from '../config.ts';
 import { all, db, get, kv, run, log } from '../db.ts';
 import type { Settings } from '../settings.ts';
-import { detectBoard, getJson, PACE, postingApi, readBoard, SlowDown, type GetJson, type System } from './boards.ts';
+import { detectBoard, getJson, NoSuchBoard, PACE, readBoard, SlowDown, type GetJson, type System } from './boards.ts';
 import { levelProblem, matches } from './fit.ts';
 import { plainText, plainUrl, webUrl } from './format.ts';
 import { htmlToText, inParallel } from './livecheck.ts';
@@ -123,10 +123,9 @@ export function addStarterCompanies() {
 }
 
 /** The text of one posting, for boards whose list leaves it out. */
-async function postingText(url: string, get: GetJson): Promise<string | null> {
-  const p = postingApi(url);
-  if (p?.system !== 'greenhouse') return null;
-  const { status, json } = await get(p.api).catch(() => ({ status: 0, json: null }));
+async function postingText(api: string | undefined, get: GetJson): Promise<string | null> {
+  if (!api) return null;
+  const { status, json } = await get(api).catch(() => ({ status: 0, json: null }));
   if (status === 429) throw new SlowDown();
   return json?.content ? htmlToText(htmlToText(String(json.content))).slice(0, 60_000) : null;
 }
@@ -136,6 +135,24 @@ const MOST_EACH = 15;
 
 /** "Check companies" reads every list again, except ones read this recently: they won't have changed much. */
 const JUST_READ = 6 * 3_600_000;
+
+/** After this many lists in a row that couldn't be reached, the connection is the problem, not the lists. */
+const MOST_UNREACHED = 5;
+
+/**
+ * What you're looking for decides what counts as "nothing new here". When it changes, every list is read again, and
+ * openings left out under the old answers get another look.
+ */
+function noticeChanges({ search, filter }: Settings) {
+  const { roles, level, locations, industries, avoid, notes } = search;
+  const wanted = JSON.stringify([{ roles, level, locations, industries, avoid, notes }, filter]);
+  const before = kv.get<string | null>('company_check_for', null);
+  if (before === wanted) return;
+  kv.set('company_check_for', wanted);
+  if (before === null) return;
+  run('UPDATE companies SET last_checked_at = NULL');
+  run(`DELETE FROM skipped WHERE kind IN ('level', 'rank')`);
+}
 
 /** Read every company that is due and put new roles that fit on the board. */
 export async function checkCompanies(
@@ -152,6 +169,7 @@ export async function checkCompanies(
       'Add job titles to "search.roles" in settings.jsonc first. Without them, every opening at every company would land on your board.',
     );
 
+  noticeChanges(settings);
   const readable = all<Company>(
     'SELECT * FROM companies WHERE board IS NOT NULL AND hidden = 0 ORDER BY last_checked_at',
   ).filter((c) => c.system && sources[c.system]);
@@ -185,7 +203,7 @@ export async function checkCompanies(
       let text = o.text;
       if (!text) {
         await pause();
-        text = await postingText(o.url, get);
+        text = await postingText(o.textApi, get);
       }
       // Titles can hide the level, so the posting has the last word.
       // Some employers post one remote job under dozens of cities. Once is enough.
@@ -196,7 +214,7 @@ export async function checkCompanies(
         : levelProblem(o.title, text, filter, search.roles);
       if (problem) {
         if (!repeat) tooSenior++;
-        skip({ ...o, company: c.name }, problem);
+        skip({ ...o, company: c.name }, problem, repeat ? 'repeat' : 'level');
       } else
         fits.push({
           company: c.name,
@@ -229,6 +247,8 @@ export async function checkCompanies(
   // Each provider has its own queue, read gently. One that asks for fewer requests is left alone for the rest of the run,
   // and the lists it still had waiting come first next time.
   const stopped = new Set<System>();
+  const unreached: Partial<Record<System, number>> = {};
+  let offline = false;
   await Promise.all(
     (Object.keys(PACE) as System[]).map((system) => {
       const pause = () => new Promise<void>((r) => (opts.get ? r() : setTimeout(r, PACE[system].pauseMs)));
@@ -239,15 +259,22 @@ export async function checkCompanies(
           if (stopped.has(system)) return;
           try {
             await readOne(c, pause);
+            unreached[system] = 0;
           } catch (e) {
             if (e instanceof SlowDown) return void stopped.add(system);
             failed++;
+            // Only an answer counts as a check. One that couldn't be reached is still due, and is tried next time.
             run(
-              'UPDATE companies SET last_checked_at = ?, last_result = ? WHERE id = ?',
-              now.toISOString(),
+              'UPDATE companies SET last_checked_at = COALESCE(?, last_checked_at), last_result = ? WHERE id = ?',
+              e instanceof NoSuchBoard ? now.toISOString() : null,
               `Couldn't read it: ${(e as Error).message}`.slice(0, 200),
               c.id,
             );
+            unreached[system] = e instanceof NoSuchBoard ? 0 : (unreached[system] ?? 0) + 1;
+            if (unreached[system]! >= MOST_UNREACHED) {
+              offline = true;
+              stopped.add(system);
+            }
           }
           if (++done % 10 === 0)
             opts.progress?.(
@@ -261,7 +288,13 @@ export async function checkCompanies(
 
   const reached = done - failed;
   const waiting = due.length - done;
-  if (stopped.size)
+  if (offline)
+    log(
+      'search',
+      "Couldn't reach the company job boards. Check your internet connection. They'll be tried again",
+      'warn',
+    );
+  else if (stopped.size)
     log(
       'search',
       `${[...stopped].map((s) => s[0].toUpperCase() + s.slice(1)).join(' and ')} asked Rolebook to slow down, so ${waiting ? `${waiting} job list${waiting === 1 ? '' : 's'} will be read` : 'the rest will be read'} next time`,
@@ -273,6 +306,8 @@ export async function checkCompanies(
       `Read ${openings.toLocaleString('en-US')} openings at ${reached} compan${reached === 1 ? 'y' : 'ies'}${failed ? ` (${failed} couldn't be read)` : ''}: ${added} new role${added === 1 ? '' : 's'} for you${tooSenior ? `, ${tooSenior} needed more experience` : ''}`,
       failed > due.length / 4 ? 'warn' : 'info',
     );
+  else if (opts.everyone && readable.length)
+    log('search', 'Every company job list was read in the last 6 hours, so there is nothing new to read yet');
   return { read: reached, failed, added };
 }
 
@@ -283,8 +318,10 @@ function updateSaved(c: Company, open: Set<string>) {
     c.name,
   )) {
     const b = detectBoard(j.url);
-    if (b?.system !== c.system || b?.board !== c.board) continue;
-    const status = open.has(plainUrl(j.url)) ? 'live' : 'closed';
+    // A job shown on the employer's own site doesn't say which board it's from, so only its presence means something.
+    const there = open.has(plainUrl(j.url));
+    if (!there && (b?.system !== c.system || b?.board !== c.board)) continue;
+    const status = there ? 'live' : 'closed';
     run(
       `UPDATE jobs SET live_status = ?, live_note = ?, live_checked_at = datetime('now'), stage = CASE WHEN ? = 'closed' AND stage = 'new' THEN 'closed' ELSE stage END WHERE id = ?`,
       status,

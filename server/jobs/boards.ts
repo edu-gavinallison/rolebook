@@ -14,6 +14,17 @@ export interface Opening {
   remote: boolean;
   /** The posting itself, when the list includes it. */
   text: string | null;
+  /** Where to read the posting, when the list leaves it out. It works for employers that show jobs on their own site too. */
+  textApi?: string;
+}
+
+/** A name from a link. One that isn't written correctly is used as it stands, and then matches nothing. */
+function decoded(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
 }
 
 /** Which board a careers or posting link belongs to. Null when it isn't one we can read. */
@@ -32,7 +43,7 @@ export function detectBoard(link: string | null | undefined): { system: System; 
   if (/^(job-)?boards(\.eu)?\.greenhouse\.io$/.test(host))
     return found('greenhouse', first === 'embed' ? u.searchParams.get('for') : first);
   if (/^jobs(\.eu)?\.lever\.co$/.test(host)) return found('lever', first);
-  if (host === 'jobs.ashbyhq.com') return found('ashby', first && decodeURIComponent(first));
+  if (host === 'jobs.ashbyhq.com') return found('ashby', first && decoded(first));
   if (host === 'apply.workable.com') return found('workable', first);
   return null;
 }
@@ -55,6 +66,9 @@ export const getJson: GetJson = async (url) => {
 };
 
 const place = (...parts: unknown[]) => text(parts.filter(Boolean).join(', '));
+
+/** The provider answered, and there is no such list. Anything else that goes wrong may work next time. */
+export class NoSuchBoard extends Error {}
 
 /** The provider said "too many requests". Rolebook then leaves that provider alone until the next run. */
 export class SlowDown extends Error {}
@@ -87,7 +101,7 @@ export async function readBoard(system: System, board: string, get: GetJson = ge
   const id = encodeURIComponent(bare(board));
   const load = async (url: string) => {
     const r = await get(url);
-    if (r.status === 404) throw new Error('board not found; check the careers link');
+    if (r.status === 404) throw new NoSuchBoard('board not found; check the careers link');
     if (r.status === 429) throw new SlowDown();
     if (r.status !== 200) throw new Error(`the board answered HTTP ${r.status}`);
     return r.json;
@@ -99,11 +113,14 @@ export async function readBoard(system: System, board: string, get: GetJson = ge
     posted: unknown;
     remote: boolean;
     text?: () => string;
+    textApi?: string;
   }[] = [];
   const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
   if (system === 'greenhouse') {
-    for (const x of list((await load(`https://boards-api${eu(board)}.greenhouse.io/v1/boards/${id}/jobs`)).jobs))
+    const api = `https://boards-api${eu(board)}.greenhouse.io/v1/boards/${id}/jobs`;
+    for (const x of list((await load(api)).jobs))
       rows.push({
+        textApi: /^\d+$/.test(String(x.id)) ? `${api}/${x.id}` : undefined,
         title: x.title,
         url: x.absolute_url,
         location: text(x.location?.name),
@@ -155,6 +172,7 @@ export async function readBoard(system: System, board: string, get: GetJson = ge
             location: r.location,
             posted_at: isoDate(r.posted),
             remote: r.remote,
+            textApi: r.textApi,
             get text() {
               return r.text?.() || null;
             },
