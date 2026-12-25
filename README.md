@@ -85,6 +85,13 @@ clear, press **Find and prepare jobs** to start the first run, or wait for the n
 because it reads job lists slowly on purpose. New roles appear as it finds them. Rolebook works only while it's
 running and your computer is awake.
 
+### Updating
+
+Stop Rolebook with Ctrl+C, run `git pull` in its folder, and start it again with `npm start`. Your details stay where they are.
+
+If you downloaded a ZIP file instead, unpack the new one and copy `profile`, `data` and `.env` into it from the old folder. Names
+that start with a dot are hidden on a Mac until you press Cmd+Shift+. in Finder.
+
 ### If something goes wrong
 
 | What you see | What to do |

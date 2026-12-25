@@ -2,31 +2,43 @@
 
 Changes people will notice, newest first. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.1.1 (2026-12-24)
 
-Fixes from a full review of the first version.
+Fixes from two full reviews of the first version. To update, see [Updating](README.md#updating).
 
-- The daily check survives a lost connection, and a change of job titles, places or level counts at once
-- Postings on an employer's own site are read too, so ones that ask for too much experience are left out
-- The number check on your résumé also covers amounts in words, multiples and other currencies
-- The print page keeps your lines in your order, and documents always carry your current contact details
-- The daily limit covers the weekly search and ranking, and the number of roles is per day
-- A full disk, a locked database, a hostile file or a second start no longer stops or disturbs Rolebook
-- Text you pasted, and notes from another device, are never replaced
-- The copy buttons work on a phone, and the reason is shown when finding people fails
-- Opening Rolebook under another name needs a token
-- Contact details in a section of their own are no longer sent to Claude when it rewords your résumé
-- Jobs in Indiana and Oregon written as "Fort Wayne, IN" or "Bend, OR" are found
-- A senior-sounding title you list yourself, such as "Product manager", is no longer left out
-- "7+ years, ideally in fintech" counts as seven years, and so do other wishes beside a requirement
-- The number check also catches currencies after the number, "over 40", and numbers that swap places
-- Switching automatic work off counts from the next step on, even while it's running
-- A daily check that finds no connection, or a weekly search that fails, is tried again
+**Finding jobs**
+
+- The daily check survives a lost connection and tries again the same day. A weekly search that fails is tried again too
 - An error page from a job board no longer closes your saved jobs
-- Adding a closed role again saves the new posting and keeps the link, and a deleted role's number isn't used again
-- When finding people turns up only people you already have, Rolebook says so
-- Each employer in the demo has people of its own
+- A senior-sounding title you list yourself, such as "Product manager", is no longer left out
+- Postings on an employer's own site are read too, and "7+ years, ideally in fintech" counts as asking for seven years
+- Jobs in Indiana and Oregon written as "Fort Wayne, IN" or "Bend, OR" are found
+- A change of job titles, places or level counts at once
+- Adding a closed role again saves the new posting and keeps the link
+
+**Résumés and people**
+
+- The number check also covers amounts in words, multiples, other currencies, "over 40", and numbers that swap places
+- Contact details in a section of their own are no longer sent to Claude when it rewords your résumé
+- The print page keeps your lines in your order, and documents always carry your current contact details
+- Finding people tells you why it failed, or that you already have everyone it found
+
+**Automatic work and costs**
+
+- The daily limit covers the weekly search and ranking, and the number of roles is per day
+- Switching automatic work off counts from the next step on, even while it's running
+
+**Your data and safety**
+
+- Text you pasted, and notes from another device, are never replaced
+- A full disk, a locked database, a hostile file or a second start no longer stops or disturbs Rolebook
+- Opening Rolebook under another name needs a token
 - The privacy page lists everything each step sends
+
+**Also**
+
+- The copy buttons work on a phone
+- Each employer in the demo has people of its own
 
 ## 0.1.0 (2026-12-24)
 

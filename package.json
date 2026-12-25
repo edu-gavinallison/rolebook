@@ -1,6 +1,6 @@
 {
   "name": "rolebook",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "A local-first job search helper for new graduates breaking into tech: finds open roles, tailors your résumé from what you've really done, and drafts outreach. You apply, and you press Send.",
   "license": "MIT",
