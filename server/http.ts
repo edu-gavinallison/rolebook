@@ -344,8 +344,8 @@ function documents(res: ServerResponse, url: URL) {
 function staticFile(res: ServerResponse, pathname: string) {
   const name = pathname === '/' ? 'index.html' : pathname.slice(1);
   const type = TYPES[path.extname(name)];
-  // One flat folder of files. A name with a slash or a leading dot is never looked up.
-  if (!type || !/^[a-z][\w-]*\.\w+$/.test(name) || !fs.existsSync(path.join(WEB, name)))
+  // web/, and the screens inside it. No other folder, and no name that starts with a dot, is ever looked up.
+  if (!type || !/^(screens\/)?[a-z][\w-]*\.\w+$/.test(name) || !fs.existsSync(path.join(WEB, name)))
     throw new HttpError(404, 'Not found.');
   send(res, 200, type, fs.readFileSync(path.join(WEB, name)));
 }

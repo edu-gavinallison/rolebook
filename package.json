@@ -14,7 +14,7 @@
     "start": "node server/index.ts",
     "dev": "node --watch server/index.ts --demo",
     "test": "node --test \"test/*.test.ts\"",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc && tsc -p web",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run format:check && npm run typecheck && npm test"

@@ -65,6 +65,9 @@ test('only files in web/ can be read', async () => {
     '/..%2f.env',
     '/.env',
     '/web/app.js',
+    '/screens/../../.env',
+    '/screens/',
+    '/other/today.js',
     '/server/config.ts',
     '/package.json',
     '//etc/passwd',
@@ -72,6 +75,19 @@ test('only files in web/ can be read', async () => {
     assert.equal((await ask(path)).status, 404, path);
   assert.equal((await ask('/api/files/..%2f..%2f.env')).status, 404);
   assert.equal((await ask('/api/files/constructor')).status, 404);
+});
+
+test('every file the pages ask for is served', async () => {
+  const wanted = ['/index.html', '/signin.html'];
+  for (const file of wanted) {
+    const { status, body } = await ask(file);
+    assert.equal(status, 200, file);
+    const links = [...body.matchAll(/(?:src|href)="(\/[\w./-]+)"|from '(\.[^']+)'/g)].map(
+      (m) => m[1] ?? new URL(m[2], `http://x${file}`).pathname,
+    );
+    for (const l of links) if (l !== '/' && !wanted.includes(l)) wanted.push(l);
+  }
+  assert.ok(wanted.includes('/screens/setup.js'), wanted.join(' '));
 });
 
 test('other websites cannot use the server through your browser', async () => {

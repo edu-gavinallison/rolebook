@@ -1,5 +1,8 @@
 // The Setup screen: drop in a résumé, fill in settings, answer a few questions. What you save goes into the files in profile/.
-// app.js passes in the shared pieces (`ui`), so this file only holds what belongs to setup.
+import { h } from '../dom.js';
+import { beforeLeaving, call, redraw, refresh, state, toast } from '../live.js';
+import { card, head } from '../parts.js';
+import { count } from '../words.js';
 
 const TABS = { resume: 'Résumé', settings: 'Settings', about: 'About you' };
 let tab = null;
@@ -16,9 +19,7 @@ const forget = () => {
   changes = {};
 };
 
-export async function setupScreen(ui) {
-  const { h, call, card, head, toast, refresh, redraw, count } = ui;
-  const { state } = ui;
+export async function setupScreen() {
   const data = await call('setup');
   const done = {
     resume: data.files.resume.status === 'yours',
@@ -26,7 +27,7 @@ export async function setupScreen(ui) {
     about: data.files.about.status === 'yours',
   };
   tab ??= Object.keys(TABS).find((t) => !done[t]) ?? 'resume';
-  ui.beforeLeaving(() => !unsaved() || (confirm('Leave without saving your changes?') && (forget(), true)));
+  beforeLeaving(() => !unsaved() || (confirm('Leave without saving your changes?') && (forget(), true)));
 
   const error = h('p', { class: 'bad field', role: 'alert' });
   const quiet = (text) => h('p', { class: 'quiet small' }, text);
@@ -50,8 +51,8 @@ export async function setupScreen(ui) {
     return b;
   };
   const saved = async (what) => {
-    document.activeElement?.blur();
-    document.querySelectorAll('[data-changed]').forEach((el) => delete el.dataset.changed);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    document.querySelectorAll('[data-changed]').forEach((el) => el.removeAttribute('data-changed'));
     toast(what);
     await refresh(true);
   };
