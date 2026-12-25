@@ -186,10 +186,17 @@ installer. [Contributing](CONTRIBUTING.md) explains how to help.
 Ask questions or report bugs in [Issues](https://github.com/edu-gavinallison/rolebook/issues). Please leave personal
 details out. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
+## How it was built
+
+I built Rolebook with Claude Code. I decided what it should do and what it must never do: it doesn't apply or send
+anything for you. Claude Code wrote most of the code. I tried it, sent back what didn't work, and had it reviewed before
+and after publishing.
+
+Rolebook was built before it was published, so the first commit holds the whole first version.
+
 ## License and credits
 
-[MIT](LICENSE). Made by Gavin Allison with the help of Claude Code, as the commits show. Rolebook was built before it was
-published, so the first commit holds the whole first version. The icon was drawn for this project. The app uses fonts already on your computer and
-includes no one else's code or images.
+[MIT](LICENSE). Made by Gavin Allison with the help of Claude Code, as the commits show. The icon was drawn for this
+project. The app uses fonts already on your computer and includes no one else's code or images.
 
 Rolebook runs Claude Code but isn't made or endorsed by Anthropic. It isn't connected to other projects named Rolebook.
