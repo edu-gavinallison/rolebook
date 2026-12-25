@@ -24,16 +24,21 @@ npm run dev
 ```
 
 `npm run dev` runs the demo at <http://localhost:4320> and restarts when a server file changes. Reload the page after changing something in
-`web/`. You don't need a Claude account.
+`web/`. You don't need a Claude account. If the port is taken, use another, such as `PORT=4330 npm run dev` on a Mac or Linux.
+
+[How it works](docs/how-it-works.md#map-of-the-code) has a map of the code.
 
 ## Before you open a pull request
 
 ```bash
-npm run typecheck
-npm test
+npm run check
 ```
 
-- Add a test for a bug you fix or a rule you add. Tests must not use the network or call Claude.
+That runs the same things as the check on GitHub: the formatting, the types and the tests. `npm run format` fixes the
+formatting for you. A single test file runs with `node --test test/resume.test.ts`.
+
+- Add a test for a bug you fix or a rule you add. Tests can't use the internet or call Claude: `test/setup.ts` sees to that, so
+  import it first. `test/screens.test.ts` runs the browser code without a browser.
 - Check screens at phone width and with the keyboard alone.
 - Use made-up people and companies, marked "(demo)", with example.com links. Never include a real résumé, contact or key.
 - If you add a setting, add it to `profile.example/settings.jsonc` and `docs/configuration.md`. A test checks both.

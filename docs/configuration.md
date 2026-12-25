@@ -68,9 +68,9 @@ after three months, monthly. A company you remove stays removed until you add it
 | Option | What it does |
 |---|---|
 | `autopilot.enabled` | After each check, rank the new roles and prepare the best ones |
-| `autopilot.rolesPerDay` | How many to prepare in each run, 0 to 20. With 0, it only ranks |
+| `autopilot.rolesPerDay` | How many to prepare a day, 0 to 20. With 0, it only ranks. Pressing **Find and prepare jobs** prepares up to this many again |
 | `autopilot.findPeople` | Also find people and draft messages |
-| `autopilot.maxCostPerDayUsd` | Starts nothing new once the day's AI use reaches this. A step already running finishes |
+| `autopilot.maxCostPerDayUsd` | Automatic work, the weekly search and **Find and prepare jobs** start nothing new once the day's AI use reaches this. A step already running finishes, so a day can end a little over. The buttons on a role and **Search the web** still work |
 
 Only roles that score 65 or more are prepared, one for each employer at a time. Nothing is ever sent or submitted.
 
@@ -80,7 +80,7 @@ Only roles that score 65 or more are prepared, one for each employer at a time. 
 |---|---|
 | `resume.pageSize` | `"letter"` or `"a4"` |
 | `resume.coverLetter` | `"when-asked"`, `"always"` or `"never"` |
-| `resume.neverSay` | Words that must not appear in a rewritten line |
+| `resume.neverSay` | Words or phrases that must not appear in a rewritten line. They match whole words, in any case: "AI" doesn't rule out "maintained" |
 | `alreadySettled` | Things you've decided, so they stay off the "Before you apply" list |
 
 ### Outreach
@@ -118,7 +118,7 @@ It can't read scans (pictures of a page), locked PDFs or old `.doc` files. A PDF
 shows as a word, such as "LinkedIn", only the word is read, so type the address in.
 
 `profile/resume.md` is your résumé as you want it to look. Every line in it is on every version, in the same order: Rolebook
-rewords lines but doesn't choose between them. So keep it to the length you want to send. The layout:
+rewords lines but doesn't choose between them or reorder them. So keep it to the length you want to send. The layout:
 
 ```markdown
 # Your Name
@@ -164,10 +164,10 @@ Changing the prompts can't switch off the checks in code: length, numbers, links
 | `CLAUDE_AUTH` | `api-key` | `api-key` or `claude-code`. See [Claude access](claude-access.md) |
 | `ANTHROPIC_API_KEY` | | Your key, for `api-key` |
 | `CLAUDE_BIN` | `claude` | Full path to Claude Code, if it isn't found |
-| `PORT` | `4321` | The app's port. The demo uses 4320 |
+| `PORT` | `4321` | The app's port. The demo uses 4320, unless you set this. Then it uses the same one, so stop one before starting the other |
 | `HOST` | `127.0.0.1` | Which network address to answer on |
-| `ROLEBOOK_TOKEN` | | A secret for signing in. Required when `HOST` isn't this computer |
-| `ROLEBOOK_ALLOWED_HOSTS` | | Extra names the app may be opened under, separated by commas |
+| `ROLEBOOK_TOKEN` | | A secret for signing in, at least 16 characters. Required when `HOST` isn't this computer, or with `ROLEBOOK_ALLOWED_HOSTS` |
+| `ROLEBOOK_ALLOWED_HOSTS` | | Extra names the app may be opened under, separated by commas, such as when another program passes requests on to it |
 | `ROLEBOOK_PROFILE`, `ROLEBOOK_DATA` | `profile`, `data` | Keep these folders somewhere else |
 
 ## Opening Rolebook to other devices

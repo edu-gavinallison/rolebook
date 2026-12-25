@@ -24,7 +24,7 @@ While Rolebook is running, this happens every morning:
    dropped.
 3. **Prepares the best three.** For each one:
    - **A résumé.** It rewords lines you already have to bring out what the job asks for. A second AI pass compares every
-     changed line with your original. If a line fails twice, your own wording stays. It never cuts, moves or adds lines.
+     changed line with your original. If a line fails twice, your own wording stays. It never adds, removes or reorders lines.
    - **What only you can confirm,** such as a start date, a transcript or references.
    - **People.** It looks for up to three people at that employer: someone who does the job, a recruiter, or someone from
      your school. It drafts a LinkedIn message and an email to each.
@@ -33,13 +33,16 @@ While Rolebook is running, this happens every morning:
 
 You choose how many roles it prepares and how much it may spend in a day. You can also start any step yourself.
 
-Rolebook has no code that submits an application or sends a message. That is a design rule, and a test checks it.
+Rolebook has no code that submits an application or sends a message. That is a design rule. Tests check that Rolebook
+can only read web pages, and that the AI steps get no tool but web search.
 
 ![A role: why it fits, each reworded résumé line beside the original, and what only you can confirm](docs/images/role.png)
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 24 or newer, and git.
+You need [Node.js](https://nodejs.org) 24 or newer, and git. Open a terminal (Terminal on a Mac, PowerShell on Windows) and type
+`node -v` to see which version you have. No git? Press **Code**, then **Download ZIP** at the top of this page, unpack it, and
+start at `cd` with the name of that folder.
 
 ```bash
 git clone https://github.com/edu-gavinallison/rolebook.git
@@ -82,10 +85,23 @@ clear, press **Find and prepare jobs** to start the first run, or wait for the n
 because it reads job lists slowly on purpose. New roles appear as it finds them. Rolebook works only while it's
 running and your computer is awake.
 
+### If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `command not found: npm`, or "Rolebook needs Node.js 24" | Install the newest Node.js from [nodejs.org](https://nodejs.org), then open a new terminal |
+| "Port 4321 is already in use" | Rolebook may already be running, so open <http://localhost:4321>. If something else uses that port, set `PORT` in `.env` |
+| "Claude Code isn't installed" | Install [Claude Code](https://code.claude.com/docs). If `claude --version` works in a terminal and Rolebook still can't find it, set `CLAUDE_BIN` in `.env` to its full path |
+| "Credit balance is too low" | Add credit in the [Claude Console](https://platform.claude.com). An API key is paid for apart from a Claude subscription |
+| No new jobs | Add more titles, and shorter ones. [Not enough jobs?](docs/configuration.md#which-jobs-you-see) has more |
+| A résumé file can't be read | It may be a scan or locked. Copy the text and paste it instead |
+| Nothing happened this morning | Rolebook has to be running and the computer awake. It catches up when both are true |
+
 ### What it costs
 
 Rolebook is free, and so is finding jobs. The AI steps use Claude, which you pay for. **They run by themselves once you've set
-Rolebook up**, and stop preparing roles for the day at a limit you choose. It starts at $2. In my own small tests, at API prices:
+Rolebook up**, and stop for the day at a limit you choose. It starts at $2. A step that has begun is finished, so a day
+can end a little over. In my own small tests, at API prices:
 
 | Step | About |
 |---|---|
@@ -109,8 +125,9 @@ plain Markdown files in [`prompts/`](prompts).
 ```mermaid
 flowchart LR
   A[Employers' job lists] --> C[Your titles, places and level]
-  B[Weekly web search] --> L[Still open?] --> C
-  C --> D[Rank by fit] --> E[Board]
+  B[Weekly web search] --> C
+  C --> L[Still open?]
+  L --> D[Rank by fit] --> E[New jobs]
   E -- the best few --> F[Reword résumé] --> G[Code checks] --> H[Review each line]
   H -- weak line --> F
   H --> I[Find people, draft messages] --> K[You read, apply and send]
@@ -140,9 +157,10 @@ search and finding people, may use Claude's web search. The others have no tools
 ## Privacy
 
 - Your files and job list are stored only on your computer. There is no Rolebook server, account or tracking.
-- AI steps send text to Claude: your résumé and notes when tailoring, and your name and notes when drafting outreach. The
-  search helpers get only the roles and places you want.
-- The app answers only on your own computer unless you change that.
+- AI steps send text to Claude. Tailoring sends your résumé without your name and contact details, and your "About you" notes.
+  Finding people sends your name, school and those notes. The web search sends what you want: titles, level, places,
+  industries, what to avoid and your search notes.
+- The app answers only on your own computer unless you change that. Anyone who uses the same account on that computer can open it.
 
 [Privacy](docs/privacy.md) lists exactly what each step sends.
 
@@ -170,7 +188,8 @@ details out. Report security problems privately, as described in [SECURITY.md](S
 
 ## License and credits
 
-[MIT](LICENSE). Made by Gavin Allison with the help of Claude Code, as the commits show. The icon was drawn for this project. The app uses fonts already on your computer and
+[MIT](LICENSE). Made by Gavin Allison with the help of Claude Code, as the commits show. Rolebook was built before it was
+published, so the first commit holds the whole first version. The icon was drawn for this project. The app uses fonts already on your computer and
 includes no one else's code or images.
 
 Rolebook runs Claude Code but isn't made or endorsed by Anthropic. It isn't connected to other projects named Rolebook.

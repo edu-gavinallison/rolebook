@@ -2,6 +2,21 @@
 
 Changes people will notice, newest first. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+Fixes from a full review of the first version.
+
+- The daily check survives a lost connection, and a change of job titles, places or level counts at once
+- Postings on an employer's own site are read too, so ones that ask for too much experience are left out
+- The number check on your résumé also covers amounts in words, multiples and other currencies
+- The print page keeps your lines in your order, and documents always carry your current contact details
+- The daily limit covers the weekly search and ranking, and the number of roles is per day
+- A full disk, a locked database, a hostile file or a second start no longer stops or disturbs Rolebook
+- Text you pasted, and notes from another device, are never replaced
+- The copy buttons work on a phone, and the reason is shown when finding people fails
+- Opening Rolebook under another name needs a token
+- The privacy page lists everything each step sends
+
 ## 0.1.0 (2026-12-24)
 
 First public version.

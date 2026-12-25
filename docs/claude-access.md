@@ -48,8 +48,8 @@ What my own small tests cost with the default models, in December 2026:
 These are a few runs, not a promise. Prices and models change, so watch the total. To spend less:
 
 - Lower `autopilot.rolesPerDay`, or set `autopilot.findPeople` to `false`.
-- Lower `autopilot.maxCostPerDayUsd`. Rolebook prepares nothing new past it. The weekly web search
-  and buttons you press still run, and count toward it.
+- Lower `autopilot.maxCostPerDayUsd`. Automatic work, the weekly web search and **Find and prepare jobs** start nothing new
+  past it. The buttons on a role and **Search the web** still run, and count toward it.
 - Keep `search.helpers` at 2, the starting value.
 - `maxCostPerCallUsd` stops any single call that runs away.
 

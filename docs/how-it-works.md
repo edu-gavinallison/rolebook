@@ -8,9 +8,14 @@ Rolebook is one Node.js program: a small web server, a set of background steps a
 2. For each new match, code reads the posting and drops it if it insists on more experience than you allow. It remembers
    what it dropped, so nothing is read twice.
 3. An AI step scores what's left, 25 at a time and up to 100 a run, newest first. Roles under 40 are dropped. The rest wait on the New jobs page.
-4. The best few are prepared: a résumé, then people and messages. If a posting turns out to be closed or unreadable, the next
+4. The best few are prepared, up to the number you chose for a day: a résumé, then people and messages. If a posting turns out to be closed or unreadable, the next
    best takes its place. One that failed is tried again over the next few days.
-5. It stops at your daily limit. When an employer takes a posting down, a new job moves to Closed, and one on your board is marked "Posting closed".
+5. It stops at your daily limit, checked before each new step. That covers ranking and the weekly search too.
+
+When an employer takes a posting down, a new job moves to the finished roles, and one on your board shows "Posting closed".
+
+When you change your job titles, places or level, the next check reads every list again, and openings left out because of
+the old level get another look.
 
 ## The weekly web search
 
@@ -25,10 +30,12 @@ Rolebook is one Node.js program: a small web server, a set of background steps a
 1. The posting is checked again. If it has closed, nothing is made.
 2. One AI call suggests new wording for some lines, by line ID.
 3. Code refuses a line that is longer than the original, adds or changes a number, adds a link, uses a word you ruled out, or changes a skills list
-   beyond its order.
+   beyond its order. Amounts in words, such as "sixteen" or "a quarter", count as numbers.
 4. A separate AI call compares every remaining line with its original.
 5. Lines that failed go back once, with the reason, and are reviewed again.
-6. If a line fails twice, or the review skips it, your original wording is used.
+6. If a line fails twice, or the review skips it, your original wording is used, and the app shows which line and why.
+7. Your name and contact details are added when you open the file, so they're always the current ones. If your résumé has
+   changed since, the role's page says so.
 
 Code can't judge meaning, and the review can be wrong. That's why the app shows each change beside your original.
 
@@ -37,12 +44,15 @@ Code can't judge meaning, and the review can be wrong. That's why the app shows 
 Postings and search results are written by strangers, and one could try to give the AI instructions. Four things limit that:
 
 - Steps that read postings have no tools, so there's nothing to misuse.
-- Text from the web is wrapped in tags with a random name and labelled as information, not instructions.
-- Outreach can search the web, so it isn't given the posting.
+- Text from the web, including job titles and company names, is wrapped in tags with a random name and labelled as information, not instructions.
+- Finding people can search the web, so it isn't given the posting, and gets only letters, digits and simple marks from the job
+  title, company and place.
 - The app shows everything as plain text, under a policy that blocks scripts it didn't ship with.
 
 A bad posting could still affect the wording of a draft, so read before you send. Links are checked too: Rolebook won't open addresses on
 your own computer or network.
+
+A file you drop in is read in a thread of its own, with a time and memory limit, so a damaged or hostile one can't stop the app.
 
 ## Map of the code
 
@@ -54,7 +64,7 @@ your own computer or network.
 | `server/net.ts` | Every request to the web, with its safety checks |
 | `server/scheduler.ts`, `work.ts` | Daily and weekly runs, and what's running now |
 | `server/ai/` | Starting Claude Code, filling prompts, the demo's canned answers |
-| `server/autopilot.ts` | What happens by itself after each check, and when it stops |
+| `server/autopilot.ts`, `spending.ts` | What happens by itself after each check, and when it stops |
 | `server/jobs/` | Company check, web search, level and place rules (`fit.ts`), ranking, live check, board |
 | `companies.json` | The employers that come with Rolebook |
 | `server/resume/` | Reading PDF and Word files, sorting them into `resume.md`, tailoring and review, Word and print files |
@@ -63,5 +73,5 @@ your own computer or network.
 | `server/demo-*.ts` | Made-up data for the demo |
 | `prompts/` | The AI's instructions |
 | `profile.example/` | The made-up profile that setup copies |
-| `web/` | The app's pages: plain HTML, CSS and JavaScript |
-| `test/` | Tests. They use temporary folders and never call Claude |
+| `web/` | The app: plain HTML, CSS and JavaScript. One file for each screen in `web/screens/`, and what they share beside it |
+| `test/` | Tests. They use temporary folders, never call Claude and can't reach the internet. `screens.test.ts` opens every screen |

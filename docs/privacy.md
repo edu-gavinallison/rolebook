@@ -7,10 +7,14 @@ Rolebook runs on your computer. The person who makes it receives nothing: there'
 | Where | What |
 |---|---|
 | `profile/` | Your résumé, notes, settings, the version of each before your last save, and any prompts you changed |
-| `data/rolebook.db` | Roles, tailored résumés, drafted messages, people, companies and an activity list |
+| `data/rolebook.db` | Roles with your notes and next steps, tailored résumés, drafted messages, people, companies, openings that were left out and why, recent search queries, what each AI call cost, and an activity list |
 | `.env` | Your API key and sign-in token, if you use them |
 
-Git ignores all three. They aren't encrypted, so anyone who can use your account on this computer can read them.
+Git ignores all three. They aren't encrypted, so anyone who can use your account on this computer can read them. The app has
+no sign-in on your own computer either, so while it's running, other accounts on a shared computer can open it too. To
+prevent that, set `ROLEBOOK_TOKEN` in `.env`.
+
+What you delete in the app is also cleared from the database file. Copies you made, and your computer's own backups, keep it.
 
 A résumé file you drop in is read in memory on your computer. The file isn't kept. Nothing in it is run, and its links aren't opened.
 
@@ -19,12 +23,18 @@ A résumé file you drop in is read in memory on your computer. The file isn't k
 | Step | Sent | Can search the web |
 |---|---|---|
 | Sort your résumé, if you choose Claude for it | The whole text of your résumé, with your name and contact details | No |
-| Plan the search | Roles, level, places, industries, what to avoid, your search notes | No |
-| Search helpers | The same, plus their queries | Yes |
-| Rank | The same, `about.md`, and part of each new posting | No |
-| Résumé | Your résumé lines without your name and contact line, `about.md`, the posting | No |
-| Review | The same, plus the reworded lines | No |
-| Outreach | Your name, school, `about.md`, the job title, company and place | Yes |
+| Plan the search | Roles, level, places, industries, what to avoid, your search notes, and recent search queries | No |
+| Search helpers | The same, with the queries for their part of the search | Yes |
+| Rank | Roles, level, places, industries, what to avoid, your search notes, `about.md`, and for each new opening its title, company, place, pay, date and part of the posting | No |
+| Résumé | Your résumé lines without your name and contact details, `about.md`, the job title, company and posting, words you ruled out (`neverSay`), and what you've already decided (`alreadySettled`) | No |
+| Review | The same without the ruled-out words, plus the reworded lines, the cover letter and the "Before you apply" list | No |
+| Finding people | Your name, school, `about.md`, who to look for (`lookFor`), your tone (`tone`), the job title, company and place | Yes |
+
+Your notes on a role, your next steps and your list of people are never sent.
+
+A step that can search the web sends its queries to Claude's search tool. They hold job titles, places, companies and your
+school. The instructions say to keep private worries out of the messages, but they can't rule out that a word from your
+notes ends up in a query, so leave out of `about.md` what you wouldn't want sent.
 
 Claude Code also tells the model basic facts about where it runs: the system type, the date, and the path of an empty working
 folder. That path can include your computer's user name.
